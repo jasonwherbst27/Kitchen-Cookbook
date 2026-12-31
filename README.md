@@ -89,11 +89,12 @@ npm run preview
 
 ## Deploying to GitHub Pages
 
-This project is pre-configured for GitHub Pages (`base: './'` in `vite.config.ts` and relative `./recipes.json` fetching):
+This project includes a ready-to-use GitHub Actions workflow (`.github/workflows/deploy.yml`) and relative asset paths (`base: './'` in `vite.config.ts`):
 
-1. Build the site with `npm run build` (outputs to `dist/`).
-2. Publish `dist/` via GitHub Actions (`actions/deploy-pages`) or by deploying the `dist/` folder to your `gh-pages` branch.
-3. No environment variables, API keys, or backend services are required.
+1. Push the repository to GitHub (on `main` or `master`).
+2. In your GitHub repository, go to **Settings → Pages**.
+3. Under **Build and deployment → Source**, choose **GitHub Actions** (not *Deploy from a branch*, because Vite must compile TypeScript/React into `dist/` before serving).
+4. Push a commit (or click **Run workflow** under the **Actions** tab) and your site will build and publish automatically. No API keys or backend services are required.
 
 ---
 
