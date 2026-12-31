@@ -5,6 +5,7 @@ import {
   MatchInfo,
   MatchMode,
   ParsedNotes,
+  PersonalFilter,
   PreparedRecipe,
   RankedRecipe,
   RawRecipe,
@@ -35,6 +36,112 @@ function inferEra(
   return 'modern_pdf';
 }
 
+export function inferCookingTechnique(
+  raw: RawRecipe,
+  directions: string[],
+): string {
+  if (raw.cooking_technique && raw.cooking_technique.trim()) {
+    return raw.cooking_technique.trim();
+  }
+  const title = (raw.title || '').toLowerCase();
+  const cat = (raw.category || '').toLowerCase();
+  const src = (raw.source_title || '').toLowerCase();
+  const temp = (raw.cook_temp_setting || '').toLowerCase();
+  const dirs = directions.join(' ').toLowerCase();
+  const text = `${title} ${cat} ${dirs}`;
+
+  if (/\b(sous[- ]?vide|immersion circulator)\b/.test(text)) {
+    return 'Sous Vide';
+  }
+  if (
+    src.includes('crockpot') ||
+    text.includes('crockpot') ||
+    text.includes('crock-pot') ||
+    text.includes('crock pot') ||
+    text.includes('slow cooker') ||
+    temp === 'low' ||
+    temp === 'high' ||
+    temp === 'low/high' ||
+    temp === 'high/low'
+  ) {
+    return 'Slow Cooking';
+  }
+  if (/\b(pressure cook|instant pot)\b/.test(text)) return 'Pressure Cooking';
+  if (
+    /\b(pickle|pickled|pickling|ferment|sauerkraut|kimchi|brine|canning|marmalade|preserves|jelly|jam|chutney|relish|catsup|ketchup)\b/.test(
+      `${title} ${cat}`,
+    )
+  ) {
+    return 'Pickling & Preserving';
+  }
+  if (
+    /\b(candy|fudge|taffy|caramel|fondant|praline|brittle|nougat|toffee|confection|frosting|icing)\b/.test(
+      `${title} ${cat}`,
+    ) &&
+    !/\b(bake|oven)\b/.test(dirs)
+  ) {
+    return 'Candy & Confectionery';
+  }
+  if (/\b(stir[- ]?fry|stir[- ]?frying|wok)\b/.test(text)) return 'Stir-Frying';
+  if (
+    /\b(grill|grilled|grilling|barbecue|barbeque|bbq|broil|broiler|broiled|charcoal|kebab|kabob|gridiron)\b/.test(
+      text,
+    )
+  ) {
+    return 'Grilling & Broiling';
+  }
+  if (
+    /\b(deep[- ]?fry|deep[- ]?fat|hot fat|hot lard|doughnut|donut|fritter|croquette|timbale|tempura)\b/.test(
+      text,
+    ) &&
+    /\b(fry|hot fat|hot oil|hot lard|deep)\b/.test(dirs)
+  ) {
+    return 'Deep-Frying';
+  }
+  if (
+    /\b(roast|roasted|roasting)\b/.test(`${title} ${dirs}`) &&
+    !/\b(cake|pie|cookie|bread|muffin|pastry|tart|biscuit|brownie)\b/.test(
+      `${title} ${cat}`,
+    )
+  ) {
+    return 'Roasting';
+  }
+  if (
+    (/\b(bake|baked|baking|oven|preheat|casserole|baking sheet|baking dish|baking pan)\b/.test(
+      dirs,
+    ) ||
+      /\b(cake|pie|tart|pastry|cookie|biscuit|muffin|scone|brownie|bread|pizza|quiche|souffle|soufflé|cobbler|crisp|gratin|lasagna)\b/.test(
+        `${title} ${cat}`,
+      )) &&
+    !/\bno[- ]?bake\b/.test(text)
+  ) {
+    return 'Baking';
+  }
+  if (/\b(steam|steamer|double boiler|bain[- ]?marie)\b/.test(dirs)) {
+    return 'Steaming';
+  }
+  if (
+    /\b(microwave)\b/.test(dirs) &&
+    !/\b(oven|simmer|boil|skillet|frying pan|bake|roast)\b/.test(dirs)
+  ) {
+    return 'Microwaving';
+  }
+  if (
+    /\b(saute|sauté|pan[- ]?fry|skillet|frying pan|griddle|sear|brown in|fry in|fry until|pancake|crepe|omelet|frittata)\b/.test(
+      text,
+    )
+  ) {
+    return 'Sautéing & Pan-Frying';
+  }
+  if (/\b(simmer|stew|braise|ragout|chowder|bisque|gumbo|chili|curry|soup)\b/.test(text)) {
+    return 'Simmering & Stewing';
+  }
+  if (/\b(boil|poach|parboil|blanch|scald|saucepan|kettle)\b/.test(dirs)) {
+    return 'Boiling & Poaching';
+  }
+  return 'No-Cook & Chilling';
+}
+
 export function validateCookbookPayload(data: unknown): CookbookFile {
   if (!data || typeof data !== 'object') {
     throw new Error('JSON file must be an object with a "recipes" array.');
@@ -51,6 +158,60 @@ export function validateCookbookPayload(data: unknown): CookbookFile {
     generated_at: typeof obj.generated_at === 'string' ? obj.generated_at : '',
     notes: typeof obj.notes === 'string' ? obj.notes : undefined,
     recipes: obj.recipes as RawRecipe[],
+  };
+}
+
+function normalizeDirections(rawDirections: unknown): {
+  directions: string[];
+  charSplit: boolean;
+} {
+  if (typeof rawDirections === 'string') {
+    const trimmed = rawDirections.trim();
+    return { directions: trimmed ? [trimmed] : [], charSplit: false };
+  }
+  if (!Array.isArray(rawDirections) || rawDirections.length === 0) {
+    return { directions: [], charSplit: false };
+  }
+
+  // Detect corrupted character-by-character arrays (e.g. ["I","f","p","o",...])
+  if (rawDirections.length > 5) {
+    let allSingleChar = true;
+    for (let i = 0; i < rawDirections.length; i++) {
+      const item = rawDirections[i];
+      if (typeof item !== 'string' || item.length > 1) {
+        allSingleChar = false;
+        break;
+      }
+    }
+    if (allSingleChar) {
+      const joined = (rawDirections as string[])
+        .join('')
+        // Restore readable breathing room after punctuation where spaces were stripped
+        .replace(/([,;:])(?=[A-Za-z0-9(])/g, '$1 ')
+        .replace(/([.!?])(?=[A-Z"'(])/g, '$1 ')
+        .replace(/\)(?=[A-Za-z0-9])/g, ') ')
+        .trim();
+
+      if (!joined) return { directions: [], charSplit: true };
+
+      // Break into sentence-like chunks for manageable cooking steps
+      const sentences = joined
+        .split(/(?<=[.!?])\s+(?=[A-Z"'(])/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+      return {
+        directions: sentences.length > 0 ? sentences : [joined],
+        charSplit: true,
+      };
+    }
+  }
+
+  return {
+    directions: rawDirections
+      .map((item) => String(item).trim())
+      .filter(Boolean),
+    charSplit: false,
   };
 }
 
@@ -75,7 +236,7 @@ export function prepareCookbook(data: CookbookFile): PreparedCookbook {
   for (let i = 0; i < data.recipes.length; i++) {
     const raw = data.recipes[i];
     const ingredients = Array.isArray(raw.ingredients) ? raw.ingredients : [];
-    const directions = Array.isArray(raw.directions) ? raw.directions : [];
+    const { directions, charSplit } = normalizeDirections(raw.directions);
     const rawTags = Array.isArray(raw.ingredient_tags) ? raw.ingredient_tags : [];
 
     const era = inferEra(raw.source_title || '', raw.source_file || '', sourceEraMap);
@@ -96,12 +257,14 @@ export function prepareCookbook(data: CookbookFile): PreparedCookbook {
       }
     }
 
+    const cookingTechnique = inferCookingTechnique(raw, directions);
     const ingredientsJoined = ingredients.join(' ');
     const directionsJoined = directions.join(' ');
     const proseLower = `${ingredientsJoined} ${directionsJoined}`.toLowerCase();
     const searchText = [
       raw.title || '',
       raw.category || '',
+      cookingTechnique,
       raw.source_title || '',
       tagsLower.join(' '),
       ingredientsJoined,
@@ -114,6 +277,7 @@ export function prepareCookbook(data: CookbookFile): PreparedCookbook {
       id: raw.id || `recipe-${i}`,
       title: raw.title || 'Untitled Recipe',
       category: raw.category || 'Uncategorized',
+      cooking_technique: cookingTechnique,
       source_title: raw.source_title || 'Unknown Source',
       source_file: raw.source_file || '',
       ingredients,
@@ -130,6 +294,7 @@ export function prepareCookbook(data: CookbookFile): PreparedCookbook {
       _tagsLower: tagsLower,
       _proseLower: proseLower,
       _isProseOnly: ingredients.length === 0,
+      _directionsCharSplit: charSplit,
     };
   }
 
@@ -178,22 +343,38 @@ function normalizeTerm(raw: string): string {
   return raw.trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
+function stripAccents(str: string): string {
+  return str.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
 function getTermVariants(term: string): string[] {
-  const variants = new Set<string>([term]);
-  if (term.endsWith('ies') && term.length > 4) {
-    variants.add(term.slice(0, -3) + 'y');
-  } else if (term.endsWith('oes') && term.length > 4) {
-    variants.add(term.slice(0, -2));
-  } else if (term.endsWith('es') && term.length > 4) {
-    variants.add(term.slice(0, -2));
-    variants.add(term.slice(0, -1));
-  } else if (term.endsWith('s') && !term.endsWith('ss') && term.length > 3) {
-    variants.add(term.slice(0, -1));
-  } else if (!term.endsWith('s') && term.length > 2) {
-    variants.add(term + 's');
-    if (term.endsWith('o')) variants.add(term + 'es');
-    if (term.endsWith('y') && !/[aeiou]y$/.test(term)) {
-      variants.add(term.slice(0, -1) + 'ies');
+  const baseTerms = new Set<string>([term]);
+  const ascii = stripAccents(term);
+  if (ascii !== term) baseTerms.add(ascii);
+  // Handle chile / chili interchangeable spelling (e.g. ancho chile <-> ancho chili)
+  for (const t of Array.from(baseTerms)) {
+    if (t.includes('chile')) baseTerms.add(t.replace(/chile/g, 'chili'));
+    if (t.includes('chili')) baseTerms.add(t.replace(/chili/g, 'chile'));
+  }
+
+  const variants = new Set<string>();
+  for (const t of baseTerms) {
+    variants.add(t);
+    if (t.endsWith('ies') && t.length > 4) {
+      variants.add(t.slice(0, -3) + 'y');
+    } else if (t.endsWith('oes') && t.length > 4) {
+      variants.add(t.slice(0, -2));
+    } else if (t.endsWith('es') && t.length > 4) {
+      variants.add(t.slice(0, -2));
+      variants.add(t.slice(0, -1));
+    } else if (t.endsWith('s') && !t.endsWith('ss') && t.length > 3) {
+      variants.add(t.slice(0, -1));
+    } else if (!t.endsWith('s') && t.length > 2) {
+      variants.add(t + 's');
+      if (t.endsWith('o')) variants.add(t + 'es');
+      if (t.endsWith('y') && !/[aeiou]y$/.test(t)) {
+        variants.add(t.slice(0, -1) + 'ies');
+      }
     }
   }
   return Array.from(variants);
@@ -277,12 +458,16 @@ export interface FilterOptions {
   eraFilter: EraFilter;
   debouncedQuery: string;
   categoryFilter: string;
+  techniqueFilter: string;
   sourceFilter: string;
-  favoritesOnly: boolean;
+  personalFilter: PersonalFilter;
   favoritesSet: Set<string>;
+  wantToCookSet: Set<string>;
+  cookedSet: Set<string>;
   onHandIngredients: string[];
   pantryEnabled: boolean;
   enabledStaples: string[];
+  ownedSpices: string[];
   matchMode: MatchMode;
 }
 
@@ -300,9 +485,13 @@ export function filterAndRankRecipes(
   const onHandCompiled = matchingActive
     ? compileTerms(opts.onHandIngredients)
     : null;
+  const combinedPantry = [
+    ...(opts.pantryEnabled ? opts.enabledStaples : []),
+    ...opts.ownedSpices,
+  ];
   const pantryCompiled =
-    matchingActive && opts.pantryEnabled && opts.enabledStaples.length > 0
-      ? compileTerms(opts.enabledStaples)
+    matchingActive && combinedPantry.length > 0
+      ? compileTerms(combinedPantry)
       : null;
 
   const results: RankedRecipe[] = [];
@@ -311,8 +500,25 @@ export function filterAndRankRecipes(
     const recipe = recipes[i];
 
     if (opts.eraFilter !== 'all' && recipe._era !== opts.eraFilter) continue;
-    if (opts.favoritesOnly && !opts.favoritesSet.has(recipe.id)) continue;
+    if (opts.personalFilter === 'favorites' && !opts.favoritesSet.has(recipe.id)) {
+      continue;
+    }
+    if (
+      opts.personalFilter === 'want_to_cook' &&
+      !opts.wantToCookSet.has(recipe.id)
+    ) {
+      continue;
+    }
+    if (opts.personalFilter === 'cooked' && !opts.cookedSet.has(recipe.id)) {
+      continue;
+    }
     if (opts.categoryFilter && recipe.category !== opts.categoryFilter) continue;
+    if (
+      opts.techniqueFilter &&
+      recipe.cooking_technique !== opts.techniqueFilter
+    ) {
+      continue;
+    }
     if (opts.sourceFilter && recipe.source_title !== opts.sourceFilter) continue;
 
     if (queryTokens.length > 0) {
@@ -473,14 +679,22 @@ export function ingredientLineMatches(
   onHand: string[],
   pantryEnabled: boolean,
   enabledStaples: string[],
-): 'onhand' | 'pantry' | null {
-  if (onHand.length === 0) return null;
+  ownedSpices: string[] = [],
+): 'onhand' | 'pantry' | 'spice' | null {
   const lower = line.toLowerCase();
-  const userCompiled = compileTerms(onHand);
-  for (const t of userCompiled.compiled) {
-    if (t.regex.test(lower)) return 'onhand';
+  if (onHand.length > 0) {
+    const userCompiled = compileTerms(onHand);
+    for (const t of userCompiled.compiled) {
+      if (t.regex.test(lower)) return 'onhand';
+    }
   }
-  if (pantryEnabled && enabledStaples.length > 0) {
+  if (ownedSpices.length > 0) {
+    const spiceCompiled = compileTerms(ownedSpices);
+    for (const t of spiceCompiled.compiled) {
+      if (t.regex.test(lower)) return 'spice';
+    }
+  }
+  if (onHand.length > 0 && pantryEnabled && enabledStaples.length > 0) {
     const pantryCompiled = compileTerms(enabledStaples);
     for (const t of pantryCompiled.compiled) {
       if (t.regex.test(lower)) return 'pantry';

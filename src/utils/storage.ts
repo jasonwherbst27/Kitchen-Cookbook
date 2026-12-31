@@ -1,4 +1,5 @@
-import { DEFAULT_PANTRY_STAPLES, STORAGE_KEYS } from '../config';
+import { DEFAULT_PANTRY_STAPLES, MEAL_TIMES, STORAGE_KEYS } from '../config';
+import { CookLogEntry, MealTime, RawRecipe, TextScale } from '../types';
 
 function readJson<T>(key: string, fallback: T): T {
   try {
@@ -27,6 +28,116 @@ export function loadFavorites(): string[] {
 
 export function saveFavorites(ids: string[]): void {
   writeJson(STORAGE_KEYS.favorites, ids);
+}
+
+export function loadWantToCook(): string[] {
+  const parsed = readJson<unknown>(STORAGE_KEYS.wantToCook, []);
+  return Array.isArray(parsed)
+    ? parsed.filter((item): item is string => typeof item === 'string')
+    : [];
+}
+
+export function saveWantToCook(ids: string[]): void {
+  writeJson(STORAGE_KEYS.wantToCook, ids);
+}
+
+const VALID_MEALS = new Set<string>(MEAL_TIMES);
+
+export function loadCookLogs(): Record<string, CookLogEntry[]> {
+  const parsed = readJson<unknown>(STORAGE_KEYS.cookLogs, {});
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return {};
+  }
+  const clean: Record<string, CookLogEntry[]> = {};
+  for (const [recipeId, list] of Object.entries(parsed as Record<string, unknown>)) {
+    if (!Array.isArray(list)) continue;
+    const validEntries: CookLogEntry[] = [];
+    for (const item of list) {
+      if (item && typeof item === 'object' && !Array.isArray(item)) {
+        const entry = item as Partial<CookLogEntry>;
+        if (
+          typeof entry.id === 'string' &&
+          typeof entry.date === 'string' &&
+          typeof entry.meal === 'string' &&
+          VALID_MEALS.has(entry.meal)
+        ) {
+          validEntries.push({
+            id: entry.id,
+            date: entry.date,
+            meal: entry.meal as MealTime,
+          });
+        }
+      }
+    }
+    if (validEntries.length > 0) {
+      clean[recipeId] = validEntries;
+    }
+  }
+  return clean;
+}
+
+export function saveCookLogs(logs: Record<string, CookLogEntry[]>): void {
+  writeJson(STORAGE_KEYS.cookLogs, logs);
+}
+
+export function loadRecipeNotes(): Record<string, string> {
+  const parsed = readJson<unknown>(STORAGE_KEYS.recipeNotes, {});
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return {};
+  }
+  const clean: Record<string, string> = {};
+  for (const [recipeId, note] of Object.entries(parsed as Record<string, unknown>)) {
+    if (typeof note === 'string' && note.trim().length > 0) {
+      clean[recipeId] = note;
+    }
+  }
+  return clean;
+}
+
+export function saveRecipeNotes(notes: Record<string, string>): void {
+  writeJson(STORAGE_KEYS.recipeNotes, notes);
+}
+
+export function loadTextScale(): TextScale {
+  const parsed = readJson<unknown>(STORAGE_KEYS.textScale, 'normal');
+  if (parsed === 'normal' || parsed === 'large' || parsed === 'xlarge') {
+    return parsed;
+  }
+  return 'normal';
+}
+
+export function saveTextScale(scale: TextScale): void {
+  writeJson(STORAGE_KEYS.textScale, scale);
+}
+
+export function getSuggestedMealForNow(): MealTime {
+  const hour = new Date().getHours();
+  if (hour >= 5 && hour < 10) return 'Breakfast';
+  if (hour >= 10 && hour < 12) return 'Brunch';
+  if (hour >= 12 && hour < 15) return 'Lunch';
+  if (hour >= 15 && hour < 17) return 'Snack';
+  if (hour >= 17 && hour < 21) return 'Dinner';
+  return 'Late Night';
+}
+
+export function getLocalTodayIso(): string {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+export function formatCookDate(isoDate: string): string {
+  const parts = isoDate.split('-').map(Number);
+  if (parts.length !== 3 || parts.some((n) => Number.isNaN(n))) return isoDate;
+  const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+  if (Number.isNaN(dt.getTime())) return isoDate;
+  return dt.toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: dt.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined,
+  });
 }
 
 export function loadCheckedMap(
@@ -73,6 +184,17 @@ export function saveEnabledStaples(staples: string[]): void {
   writeJson(STORAGE_KEYS.enabledStaples, staples);
 }
 
+export function loadOwnedSpices(): string[] {
+  const parsed = readJson<unknown>(STORAGE_KEYS.ownedSpices, []);
+  return Array.isArray(parsed)
+    ? parsed.filter((item): item is string => typeof item === 'string')
+    : [];
+}
+
+export function saveOwnedSpices(spices: string[]): void {
+  writeJson(STORAGE_KEYS.ownedSpices, spices);
+}
+
 export function loadOnHandIngredients(): string[] {
   const parsed = readJson<unknown>(STORAGE_KEYS.onHandIngredients, []);
   return Array.isArray(parsed)
@@ -82,4 +204,110 @@ export function loadOnHandIngredients(): string[] {
 
 export function saveOnHandIngredients(items: string[]): void {
   writeJson(STORAGE_KEYS.onHandIngredients, items);
+}
+
+export function loadUserRecipes(): RawRecipe[] {
+  const parsed = readJson<unknown>(STORAGE_KEYS.userRecipes, []);
+  if (!Array.isArray(parsed)) return [];
+  return parsed.filter((item): item is RawRecipe => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return false;
+    const r = item as Partial<RawRecipe>;
+    return (
+      typeof r.id === 'string' &&
+      typeof r.title === 'string' &&
+      Array.isArray(r.ingredients) &&
+      Array.isArray(r.directions)
+    );
+  });
+}
+
+export function saveUserRecipes(recipes: RawRecipe[]): void {
+  writeJson(STORAGE_KEYS.userRecipes, recipes);
+}
+
+export interface PersonalKitchenBackup {
+  version: 1;
+  exported_at: string;
+  favorites: string[];
+  wantToCook: string[];
+  cookLogs: Record<string, CookLogEntry[]>;
+  recipeNotes: Record<string, string>;
+  enabledStaples: string[];
+  ownedSpices: string[];
+  userRecipes: RawRecipe[];
+}
+
+export function parsePersonalBackup(raw: unknown): PersonalKitchenBackup {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new Error('Backup file must be a valid JSON object.');
+  }
+  const obj = raw as Record<string, unknown>;
+  const favorites = Array.isArray(obj.favorites)
+    ? obj.favorites.filter((x): x is string => typeof x === 'string')
+    : [];
+  const wantToCook = Array.isArray(obj.wantToCook)
+    ? obj.wantToCook.filter((x): x is string => typeof x === 'string')
+    : [];
+  const cookLogs: Record<string, CookLogEntry[]> = {};
+  if (obj.cookLogs && typeof obj.cookLogs === 'object' && !Array.isArray(obj.cookLogs)) {
+    for (const [rid, list] of Object.entries(obj.cookLogs as Record<string, unknown>)) {
+      if (!Array.isArray(list)) continue;
+      const valid = list.filter((item): item is CookLogEntry => {
+        if (!item || typeof item !== 'object') return false;
+        const e = item as Partial<CookLogEntry>;
+        return (
+          typeof e.id === 'string' &&
+          typeof e.date === 'string' &&
+          typeof e.meal === 'string' &&
+          VALID_MEALS.has(e.meal)
+        );
+      });
+      if (valid.length > 0) cookLogs[rid] = valid;
+    }
+  }
+  const recipeNotes: Record<string, string> = {};
+  if (
+    obj.recipeNotes &&
+    typeof obj.recipeNotes === 'object' &&
+    !Array.isArray(obj.recipeNotes)
+  ) {
+    for (const [rid, note] of Object.entries(obj.recipeNotes as Record<string, unknown>)) {
+      if (typeof note === 'string' && note.trim()) {
+        recipeNotes[rid] = note;
+      }
+    }
+  }
+  const enabledStaples = Array.isArray(obj.enabledStaples)
+    ? obj.enabledStaples.filter((x): x is string => typeof x === 'string')
+    : [...DEFAULT_PANTRY_STAPLES];
+  const ownedSpices = Array.isArray(obj.ownedSpices)
+    ? obj.ownedSpices.filter((x): x is string => typeof x === 'string')
+    : [];
+  const userRecipes = Array.isArray(obj.userRecipes)
+    ? obj.userRecipes.filter((item): item is RawRecipe => {
+        if (!item || typeof item !== 'object' || Array.isArray(item)) return false;
+        const r = item as Partial<RawRecipe>;
+        return (
+          typeof r.id === 'string' &&
+          typeof r.title === 'string' &&
+          Array.isArray(r.ingredients) &&
+          Array.isArray(r.directions)
+        );
+      })
+    : [];
+
+  return {
+    version: 1,
+    exported_at:
+      typeof obj.exported_at === 'string'
+        ? obj.exported_at
+        : new Date().toISOString(),
+    favorites,
+    wantToCook,
+    cookLogs,
+    recipeNotes,
+    enabledStaples,
+    ownedSpices,
+    userRecipes,
+  };
 }

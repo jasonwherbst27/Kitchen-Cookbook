@@ -6,6 +6,28 @@ export type MatchMode = 'all' | 'exact' | 'missing_1_2';
 
 export type MobileTab = 'filters' | 'recipes' | 'cook';
 
+export type PersonalFilter = 'all' | 'favorites' | 'want_to_cook' | 'cooked';
+
+export type TextScale = 'normal' | 'large' | 'xlarge';
+
+export type MealTime =
+  | 'Breakfast'
+  | 'Brunch'
+  | 'Lunch'
+  | 'Afternoon Tea'
+  | 'Snack'
+  | 'Appetizer'
+  | 'Dinner'
+  | 'Dessert'
+  | 'Late Night'
+  | 'Holiday / Gathering';
+
+export interface CookLogEntry {
+  id: string;
+  date: string; // YYYY-MM-DD local date
+  meal: MealTime;
+}
+
 export interface RawSourceInfo {
   source_title: string;
   era?: Era;
@@ -23,6 +45,7 @@ export interface RawRecipe {
   id: string;
   title: string;
   category: string;
+  cooking_technique?: string;
   source_title: string;
   source_file: string;
   ingredients: string[];
@@ -46,11 +69,13 @@ export interface CookbookFile {
 }
 
 export interface PreparedRecipe extends RawRecipe {
+  cooking_technique: string;
   _era: Era;
   _searchText: string;
   _tagsLower: string[];
   _proseLower: string;
   _isProseOnly: boolean;
+  _directionsCharSplit: boolean;
 }
 
 export interface MatchInfo {

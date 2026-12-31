@@ -1,7 +1,17 @@
 import React from 'react';
-import { Bookmark, Clock, RotateCcw } from 'lucide-react';
+import {
+  Bookmark,
+  CheckCircle2,
+  Clock,
+  Heart,
+  RotateCcw,
+  Shuffle,
+  StickyNote,
+} from 'lucide-react';
 import { PAGE_SIZE } from '../config';
-import { RankedRecipe } from '../types';
+import { CookLogEntry, RankedRecipe } from '../types';
+import { getRecipeIconStrip, resolveRecipeMethod } from '../utils/iconMapper';
+import { formatCookDate } from '../utils/storage';
 
 interface RecipeListProps {
   results: RankedRecipe[];
@@ -11,6 +21,11 @@ interface RecipeListProps {
   onSelectRecipe: (recipeId: string) => void;
   favoritesSet: Set<string>;
   onToggleFavorite: (recipeId: string) => void;
+  wantToCookSet: Set<string>;
+  onToggleWantToCook: (recipeId: string) => void;
+  cookLogs: Record<string, CookLogEntry[]>;
+  recipeNotes: Record<string, string>;
+  onSurpriseMe: () => void;
   matchingActive: boolean;
   hasActiveFilters: boolean;
   onResetFilters: () => void;
@@ -25,6 +40,11 @@ export const RecipeList: React.FC<RecipeListProps> = ({
   onSelectRecipe,
   favoritesSet,
   onToggleFavorite,
+  wantToCookSet,
+  onToggleWantToCook,
+  cookLogs,
+  recipeNotes,
+  onSurpriseMe,
   matchingActive,
   hasActiveFilters,
   onResetFilters,
@@ -35,59 +55,72 @@ export const RecipeList: React.FC<RecipeListProps> = ({
   const nextBatchSize = Math.min(PAGE_SIZE, remaining);
 
   return (
-    <div className="flex flex-col h-full bg-[#0e141c] text-[#f3f5f8]">
-      {/* List header */}
-      <div className="px-4 py-3 border-b border-[#1e2938] bg-[#10161e] flex items-center justify-between gap-2 shrink-0">
-        <p className="text-xs font-medium text-[#b4c0cf] tabular-nums">
-          {results.length === 0 ? (
-            '0 matching recipes'
-          ) : results.length > visibleSlice.length ? (
-            <>
-              Showing{' '}
-              <span className="text-[#f3f5f8] font-semibold">
-                {visibleSlice.length.toLocaleString()}
-              </span>{' '}
-              of{' '}
-              <span className="text-[#f3f5f8] font-semibold">
-                {results.length.toLocaleString()}
-              </span>{' '}
-              matching recipes
-            </>
-          ) : (
-            <>
-              <span className="text-[#f3f5f8] font-semibold">
-                {results.length.toLocaleString()}
-              </span>{' '}
-              {results.length === 1 ? 'recipe' : 'recipes'}
-            </>
+    <div className="flex flex-col h-full bg-[#F6F7F2] text-[#152B1F]">
+      {/* List header with Surprise Me button */}
+      <div className="px-4 py-2.5 border-b border-[#E1EAE4] bg-[#F8FAF7] flex items-center justify-between gap-2 shrink-0">
+        <div className="min-w-0">
+          <p className="text-xs font-medium text-[#556E60] tabular-nums truncate">
+            {results.length === 0 ? (
+              '0 matching recipes'
+            ) : results.length > visibleSlice.length ? (
+              <>
+                Showing{' '}
+                <span className="text-[#152B1F] font-bold">
+                  {visibleSlice.length.toLocaleString()}
+                </span>{' '}
+                of{' '}
+                <span className="text-[#152B1F] font-bold">
+                  {results.length.toLocaleString()}
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="text-[#152B1F] font-bold">
+                  {results.length.toLocaleString()}
+                </span>{' '}
+                {results.length === 1 ? 'recipe' : 'recipes'}
+              </>
+            )}
+          </p>
+          {matchingActive && results.length > 0 && (
+            <span className="block text-[10.5px] font-bold text-[#1D4B34]">
+              Best match first
+            </span>
           )}
-        </p>
-        {matchingActive && results.length > 0 && (
-          <span className="text-[11px] font-medium text-emerald-300 whitespace-nowrap shrink-0">
-            Best match first
-          </span>
+        </div>
+
+        {results.length > 1 && (
+          <button
+            type="button"
+            onClick={onSurpriseMe}
+            title="Pick a random recipe from this list"
+            className="min-h-[34px] px-3 rounded-full bg-white hover:bg-[#EAF4EE] border border-[#CFE0D5] text-xs font-semibold text-[#1D4B34] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+          >
+            <Shuffle className="w-3.5 h-3.5" aria-hidden="true" />
+            Surprise Me
+          </button>
         )}
       </div>
 
-      {/* Scrollable recipe cards */}
+      {/* Scrollable visual recipe cards */}
       <div
         ref={listContainerRef}
-        className="flex-1 overflow-y-auto cookbook-scroll p-3 space-y-2"
+        className="flex-1 overflow-y-auto cookbook-scroll p-3 space-y-2.5"
       >
         {results.length === 0 ? (
           <div className="h-full min-h-[260px] flex flex-col items-center justify-center text-center px-6 py-10">
-            <p className="font-display text-lg font-semibold text-[#e6edf5] mb-1.5">
+            <p className="font-display text-lg font-semibold text-[#152B1F] mb-1.5">
               No recipes match these filters
             </p>
-            <p className="text-sm text-[#8a99ad] max-w-xs mb-5 leading-relaxed">
-              Try broadening your search, switching to &ldquo;All&rdquo; eras, or
-              changing the ingredient match mode.
+            <p className="text-sm text-[#5B7466] max-w-xs mb-5 leading-relaxed">
+              Try removing an ingredient icon, switching to &ldquo;All&rdquo;
+              collections, or changing the match mode.
             </p>
             {hasActiveFilters && (
               <button
                 type="button"
                 onClick={onResetFilters}
-                className="min-h-[44px] px-4 py-2 rounded-xl bg-[#182230] hover:bg-[#202d40] border border-[#2d3d54] text-sm font-semibold text-amber-300 inline-flex items-center gap-2 transition-colors cursor-pointer"
+                className="min-h-[44px] px-5 py-2 rounded-full bg-[#1D4B34] hover:bg-[#163A27] text-sm font-semibold text-white inline-flex items-center gap-2 transition-colors cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" aria-hidden="true" />
                 Reset all filters
@@ -99,7 +132,19 @@ export const RecipeList: React.FC<RecipeListProps> = ({
             {visibleSlice.map(({ recipe, match }) => {
               const isSelected = recipe.id === selectedRecipeId;
               const isFav = favoritesSet.has(recipe.id);
+              const isWant = wantToCookSet.has(recipe.id);
+              const logs = cookLogs[recipe.id];
+              const isCooked = Boolean(logs && logs.length > 0);
+              const latestCook = isCooked ? logs[0] : null;
+              const hasNote = Boolean(recipeNotes[recipe.id]?.trim());
               const isModern = recipe._era === 'modern_pdf';
+              const iconStrip = getRecipeIconStrip(recipe, 6);
+              const method = resolveRecipeMethod(recipe);
+              const MethodIcon = method.Icon;
+              const matchedSet = match
+                ? new Set(match.matchedTerms.map((t) => t.toLowerCase()))
+                : null;
+              const pct = match ? Math.round(match.matchPct * 100) : 0;
 
               return (
                 <article
@@ -114,68 +159,41 @@ export const RecipeList: React.FC<RecipeListProps> = ({
                   tabIndex={0}
                   role="button"
                   aria-current={isSelected ? 'true' : undefined}
-                  className={`group rounded-xl p-3.5 border transition-colors cursor-pointer select-none ${
+                  className={`group rounded-2xl p-3.5 border transition-all cursor-pointer select-none space-y-2.5 ${
                     isSelected
-                      ? 'bg-[#192332] border-amber-500/60'
-                      : 'bg-[#121923] border-[#1f2b3b] hover:bg-[#161f2c] hover:border-[#2e3e54]'
+                      ? 'bg-white border-[#1D4B34] shadow-sm'
+                      : 'bg-white border-[#E0E9E3] hover:border-[#A8C1B2]'
                   }`}
                 >
-                  <div className="flex items-start justify-between gap-2.5">
+                  {/* Top row: Meta + Title + Quick Status Actions */}
+                  <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 flex-1">
-                      <h3
-                        className={`text-[15px] font-semibold leading-snug mb-1.5 ${
-                          isSelected ? 'text-[#ffffff]' : 'text-[#edf2f7]'
-                        }`}
-                      >
-                        {recipe.title}
-                      </h3>
-
-                      {/* Unboxed quiet metadata line + era & match indicators */}
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px]">
                         <span
-                          className={`font-semibold whitespace-nowrap ${
-                            isModern ? 'text-sky-300' : 'text-amber-300/90'
+                          className={`font-bold whitespace-nowrap ${
+                            isModern ? 'text-[#1D4B34]' : 'text-[#B37516]'
                           }`}
                         >
                           {isModern ? 'Modern' : 'Vintage'}
                         </span>
-
-                        {match && (
+                        {recipe.cooking_technique && (
                           <>
-                            <span className="text-[#4a5a70]" aria-hidden="true">
+                            <span className="text-[#BAC8BF]" aria-hidden="true">
                               ·
                             </span>
-                            <span
-                              className={`inline-flex items-center px-2 py-0.5 rounded-md font-semibold text-[11px] tabular-nums whitespace-nowrap border ${
-                                match.badgeVariant === 'exact'
-                                  ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                                  : match.badgeVariant === 'close'
-                                    ? 'bg-amber-500/15 border-amber-500/40 text-amber-200'
-                                    : 'bg-[#1b2636] border-[#2e3f57] text-[#c8d4e3]'
-                              }`}
-                            >
-                              {match.badgeText}
+                            <span className="text-[#3C5C4B] font-semibold">
+                              {recipe.cooking_technique}
                             </span>
                           </>
                         )}
-
-                        {recipe.category && (
-                          <>
-                            <span className="text-[#4a5a70]" aria-hidden="true">
-                              ·
-                            </span>
-                            <span className="text-[#b0bdce]">{recipe.category}</span>
-                          </>
-                        )}
-
                         {recipe.cook_time && (
                           <>
-                            <span className="text-[#4a5a70]" aria-hidden="true">
+                            <span className="text-[#BAC8BF]" aria-hidden="true">
                               ·
                             </span>
-                            <span className="inline-flex items-center gap-1 text-[#b0bdce] whitespace-nowrap tabular-nums">
+                            <span className="inline-flex items-center gap-1 text-[#556E60] whitespace-nowrap tabular-nums">
                               <Clock
-                                className="w-3 h-3 text-[#7d8da3]"
+                                className="w-3 h-3 text-[#82998C]"
                                 aria-hidden="true"
                               />
                               {recipe.cook_time}
@@ -184,34 +202,166 @@ export const RecipeList: React.FC<RecipeListProps> = ({
                         )}
                       </div>
 
-                      <p className="text-xs text-[#7c8ca1] truncate mt-1.5">
-                        {recipe.source_title}
-                      </p>
+                      <h3 className="font-display text-[16px] font-semibold text-[#14291E] leading-snug mt-0.5">
+                        {recipe.title}
+                      </h3>
                     </div>
 
-                    {/* Generous touch target for bookmarking */}
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onToggleFavorite(recipe.id);
-                      }}
-                      aria-label={
-                        isFav
-                          ? `Remove ${recipe.title} from favorites`
-                          : `Save ${recipe.title} to favorites`
-                      }
-                      aria-pressed={isFav}
-                      className={`min-w-[44px] min-h-[44px] -mt-1.5 -mr-1.5 flex items-center justify-center rounded-xl transition-colors shrink-0 cursor-pointer ${
-                        isFav
-                          ? 'text-amber-400 hover:bg-amber-500/10'
-                          : 'text-[#64748b] hover:text-[#cbd5e1] hover:bg-[#1e2938]'
-                      }`}
+                    {/* Technique Icon + Want to Cook + Favorite */}
+                    <div className="flex items-center gap-0.5 shrink-0 -mt-1 -mr-1">
+                      <div
+                        title={recipe.cooking_technique || method.label}
+                        className="w-8 h-8 rounded-xl bg-[#EDF4EF] text-[#1D4B34] flex items-center justify-center"
+                      >
+                        <MethodIcon className="w-4 h-4" strokeWidth={1.25} />
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onToggleWantToCook(recipe.id);
+                        }}
+                        aria-label={
+                          isWant
+                            ? `Remove ${recipe.title} from Want to Cook`
+                            : `Add ${recipe.title} to Want to Cook`
+                        }
+                        aria-pressed={isWant}
+                        title={isWant ? 'On Want to Cook list' : 'Want to Cook'}
+                        className={`min-w-[36px] min-h-[36px] flex items-center justify-center rounded-xl transition-colors cursor-pointer ${
+                          isWant
+                            ? 'text-[#B37516] bg-[#FEF3D6]'
+                            : 'text-[#89A093] hover:text-[#B37516] hover:bg-[#FAF4E3]'
+                        }`}
+                      >
+                        <Bookmark
+                          className={`w-4 h-4 ${isWant ? 'fill-[#B37516]' : ''}`}
+                        />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onToggleFavorite(recipe.id);
+                        }}
+                        aria-label={
+                          isFav
+                            ? `Remove ${recipe.title} from favorites`
+                            : `Save ${recipe.title} to favorites`
+                        }
+                        aria-pressed={isFav}
+                        title={isFav ? 'Favorite' : 'Mark as favorite'}
+                        className={`min-w-[36px] min-h-[36px] flex items-center justify-center rounded-xl transition-colors cursor-pointer ${
+                          isFav
+                            ? 'text-[#1D4B34] bg-[#E3F4EA]'
+                            : 'text-[#89A093] hover:text-[#1D4B34] hover:bg-[#EFF5F1]'
+                        }`}
+                      >
+                        <Heart
+                          className={`w-4 h-4 ${isFav ? 'fill-[#1D4B34]' : ''}`}
+                        />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Visual Ingredient Strip — scan dish contents at a glance */}
+                  {iconStrip.length > 0 && (
+                    <div
+                      className="flex items-center gap-1.5 flex-wrap"
+                      aria-label="Key ingredients"
                     >
-                      <Bookmark
-                        className={`w-4 h-4 ${isFav ? 'fill-amber-400' : ''}`}
-                      />
-                    </button>
+                      {iconStrip.map((item) => {
+                        const Icon = item.Icon;
+                        const isMatched =
+                          matchedSet !== null &&
+                          (matchedSet.has(item.tag.toLowerCase()) ||
+                            Array.from(matchedSet).some(
+                              (t) =>
+                                t.includes(item.key) || item.tag.includes(t),
+                            ));
+
+                        return (
+                          <div
+                            key={item.key}
+                            title={item.label}
+                            className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-colors ${
+                              matchedSet !== null
+                                ? isMatched
+                                  ? 'bg-[#DCF3E5] border-[#8AC3A1] text-[#16442D]'
+                                  : 'bg-[#F4F6F3] border-[#E4EAE5] text-[#9EB0A5]'
+                                : `${item.tint} border-[#E2EAE4] text-[#1F3F2F]`
+                            }`}
+                          >
+                            <Icon className="w-5 h-5" strokeWidth={1.25} />
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {/* Visual Match Progress Bar & Badge when ingredient matching is active */}
+                  {match && (
+                    <div className="flex items-center gap-2.5 pt-0.5">
+                      <div className="flex-1 h-1.5 rounded-full bg-[#E6EFE9] overflow-hidden">
+                        <div
+                          className={`h-full rounded-full ${
+                            match.badgeVariant === 'exact'
+                              ? 'bg-[#1D4B34]'
+                              : match.badgeVariant === 'close'
+                                ? 'bg-[#D99B26]'
+                                : 'bg-[#7A9A87]'
+                          }`}
+                          style={{ width: `${Math.max(10, pct)}%` }}
+                        />
+                      </div>
+                      <span
+                        className={`text-[11px] font-bold tabular-nums whitespace-nowrap ${
+                          match.badgeVariant === 'exact'
+                            ? 'text-[#1D4B34]'
+                            : match.badgeVariant === 'close'
+                              ? 'text-[#9E680D]'
+                              : 'text-[#4E695A]'
+                        }`}
+                      >
+                        {match.badgeText}
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Quiet Footer Row: Source + Personal Cooked/Notes Indicators */}
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <p className="text-[#71887B] truncate">
+                      {recipe.category ? `${recipe.category} · ` : ''}
+                      {recipe.source_title}
+                    </p>
+                    {(isCooked || hasNote) && (
+                      <div className="flex items-center gap-2 shrink-0">
+                        {isCooked && latestCook && (
+                          <span className="inline-flex items-center gap-1 font-bold text-[#1D4B34] whitespace-nowrap tabular-nums">
+                            <CheckCircle2
+                              className="w-3.5 h-3.5"
+                              aria-hidden="true"
+                            />
+                            {logs.length > 1
+                              ? `Cooked ${logs.length}×`
+                              : `${formatCookDate(latestCook.date)} · ${latestCook.meal}`}
+                          </span>
+                        )}
+                        {hasNote && (
+                          <span
+                            title="Has personal notes"
+                            className="text-[#5B7466]"
+                          >
+                            <StickyNote
+                              className="w-3.5 h-3.5"
+                              aria-hidden="true"
+                            />
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </article>
               );
@@ -222,10 +372,10 @@ export const RecipeList: React.FC<RecipeListProps> = ({
                 <button
                   type="button"
                   onClick={onShowMore}
-                  className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-[#16202e] hover:bg-[#1e2c3f] border border-[#2d3e57] text-sm font-semibold text-[#f3f5f8] transition-colors cursor-pointer tabular-nums"
+                  className="w-full min-h-[48px] px-4 py-3 rounded-full bg-white hover:bg-[#EDF4EF] border border-[#CADAD0] text-sm font-semibold text-[#1D4B34] transition-colors cursor-pointer tabular-nums"
                 >
                   Show {nextBatchSize} more{' '}
-                  <span className="text-[#9aa8ba] font-normal">
+                  <span className="text-[#627B6D] font-normal">
                     (showing {visibleSlice.length.toLocaleString()} of{' '}
                     {results.length.toLocaleString()})
                   </span>

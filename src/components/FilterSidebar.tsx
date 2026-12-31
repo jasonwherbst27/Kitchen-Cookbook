@@ -1,16 +1,28 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Bookmark,
   Check,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Download,
+  Flame,
+  Heart,
   Plus,
   RotateCcw,
   Search,
+  Upload,
   X,
 } from 'lucide-react';
-import { DEFAULT_PANTRY_STAPLES, QUICK_ADD_INGREDIENTS } from '../config';
-import { EraFilter, MatchMode, SourceInfo } from '../types';
+import {
+  ALL_SPICE_RACK_ITEMS,
+  BASIC_SPICE_RACK_ITEMS,
+  DEFAULT_PANTRY_STAPLES,
+  SPICE_RACK_GROUPS,
+} from '../config';
+import { EraFilter, MatchMode, PersonalFilter, SourceInfo } from '../types';
+import { VISUAL_PANTRY_TILES } from '../utils/iconMapper';
+import { PepperIcon, ServePlateIcon } from './KitchenIcons';
 
 export interface CategoryOption {
   name: string;
@@ -38,20 +50,36 @@ interface FilterSidebarProps {
   enabledStaples: string[];
   onToggleStaple: (staple: string) => void;
   onSetAllStaples: (staples: string[]) => void;
+  ownedSpices: string[];
+  onToggleSpice: (spice: string) => void;
+  onSetOwnedSpices: (spices: string[]) => void;
   categoryFilter: string;
   onCategoryFilterChange: (cat: string) => void;
   categoryOptions: CategoryOption[];
+  techniqueFilter: string;
+  onTechniqueFilterChange: (tech: string) => void;
+  techniqueOptions: CategoryOption[];
   sourceFilter: string;
   onSourceFilterChange: (src: string) => void;
   sourceOptions: SourceInfo[];
-  favoritesOnly: boolean;
-  onFavoritesOnlyChange: (val: boolean) => void;
-  favoritesCount: number;
+  personalFilter: PersonalFilter;
+  onPersonalFilterChange: (val: PersonalFilter) => void;
+  personalCounts: {
+    favorites: number;
+    wantToCook: number;
+    cooked: number;
+  };
   hasActiveFilters: boolean;
   onResetFilters: () => void;
   resultCount: number;
+  onExportPersonalData: () => void;
+  onImportPersonalData: () => void;
   onViewResultsMobile?: () => void;
 }
+
+const VISUAL_TILE_TERMS = new Set(
+  VISUAL_PANTRY_TILES.map((t) => t.term.toLowerCase()),
+);
 
 export const FilterSidebar: React.FC<FilterSidebarProps> = ({
   eraFilter,
@@ -70,25 +98,59 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
   enabledStaples,
   onToggleStaple,
   onSetAllStaples,
+  ownedSpices,
+  onToggleSpice,
+  onSetOwnedSpices,
   categoryFilter,
   onCategoryFilterChange,
   categoryOptions,
+  techniqueFilter,
+  onTechniqueFilterChange,
+  techniqueOptions,
   sourceFilter,
   onSourceFilterChange,
   sourceOptions,
-  favoritesOnly,
-  onFavoritesOnlyChange,
-  favoritesCount,
+  personalFilter,
+  onPersonalFilterChange,
+  personalCounts,
   hasActiveFilters,
   onResetFilters,
   resultCount,
+  onExportPersonalData,
+  onImportPersonalData,
   onViewResultsMobile,
 }) => {
   const [ingredientDraft, setIngredientDraft] = useState('');
   const [staplesOpen, setStaplesOpen] = useState(false);
+  const [spiceRackOpen, setSpiceRackOpen] = useState(false);
+  const [spiceSearch, setSpiceSearch] = useState('');
+  const [backupOpen, setBackupOpen] = useState(false);
 
   const onHandLowerSet = new Set(onHandIngredients.map((i) => i.toLowerCase()));
   const enabledStaplesSet = new Set(enabledStaples);
+  const ownedSpicesSet = useMemo(() => new Set(ownedSpices), [ownedSpices]);
+
+  const customOnHand = onHandIngredients.filter(
+    (item) => !VISUAL_TILE_TERMS.has(item.toLowerCase()),
+  );
+
+  const filteredSpiceGroups = useMemo(() => {
+    const q = spiceSearch.trim().toLowerCase();
+    if (!q) return SPICE_RACK_GROUPS;
+    const qFold = q.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    return SPICE_RACK_GROUPS.map((group) => ({
+      ...group,
+      spices: group.spices.filter((s) => {
+        const sLower = s.toLowerCase();
+        const sFold = sLower.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        return (
+          sLower.includes(q) ||
+          sFold.includes(qFold) ||
+          group.label.toLowerCase().includes(q)
+        );
+      }),
+    })).filter((g) => g.spices.length > 0);
+  }, [spiceSearch]);
 
   const handleIngredientSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -104,17 +166,17 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
   };
 
   return (
-    <div className="flex flex-col h-full bg-[#10161e] text-[#f3f5f8]">
+    <div className="flex flex-col h-full bg-[#F4F7F3] text-[#152B1F]">
       <div className="flex-1 overflow-y-auto cookbook-scroll p-4 space-y-5">
         {/* Era Segmented Control */}
         <section aria-label="Collection era">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-semibold text-[#9aa8ba]">Collection Era</span>
+            <span className="text-xs font-bold text-[#3D594A]">Collection</span>
             {hasActiveFilters && (
               <button
                 type="button"
                 onClick={onResetFilters}
-                className="inline-flex items-center gap-1 text-xs font-medium text-amber-400 hover:text-amber-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#1D4B34] hover:text-[#143525] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                 Reset all
@@ -124,7 +186,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
           <div
             role="group"
             aria-label="Filter by era"
-            className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#0b0f14] border border-[#232e3f]"
+            className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-[#E5EEE8] border border-[#D4E2D9]"
           >
             {(
               [
@@ -143,10 +205,10 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
                   key={item.key}
                   type="button"
                   onClick={() => onEraFilterChange(item.key)}
-                  className={`min-h-[44px] px-2 py-1.5 rounded-lg text-center transition-colors cursor-pointer flex flex-col items-center justify-center ${
+                  className={`min-h-[44px] px-2 py-1.5 rounded-xl text-center transition-colors cursor-pointer flex flex-col items-center justify-center ${
                     active
-                      ? 'bg-[#1c2636] text-[#f8fafc] border border-amber-500/45'
-                      : 'text-[#9aa8ba] hover:text-[#f3f5f8] hover:bg-[#141c27] border border-transparent'
+                      ? 'bg-[#1D4B34] text-white shadow-xs'
+                      : 'text-[#395546] hover:text-[#152B1F] hover:bg-white/60'
                   }`}
                 >
                   <span className="text-xs font-semibold whitespace-nowrap leading-tight">
@@ -154,7 +216,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
                   </span>
                   <span
                     className={`text-[11px] tabular-nums mt-0.5 ${
-                      active ? 'text-amber-300' : 'text-[#6e7e93]'
+                      active ? 'text-[#DCECE3]' : 'text-[#667F71]'
                     }`}
                   >
                     {item.count.toLocaleString()}
@@ -165,17 +227,11 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
           </div>
         </section>
 
-        {/* Keyword Search */}
+        {/* Pill Keyword Search */}
         <section aria-label="Keyword search">
-          <label
-            htmlFor="cookbook-search"
-            className="block text-xs font-semibold text-[#9aa8ba] mb-2"
-          >
-            Search Recipes
-          </label>
           <div className="relative">
             <Search
-              className="w-4 h-4 text-[#7c8ca1] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              className="w-4 h-4 text-[#5F796A] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
               aria-hidden="true"
             />
             <input
@@ -183,16 +239,17 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
               type="search"
               value={searchQuery}
               onChange={(e) => onSearchQueryChange(e.target.value)}
-              placeholder="Title, ingredient, method..."
+              placeholder="Search recipes, chiles, techniques..."
+              aria-label="Search recipes"
               autoComplete="off"
-              className="w-full min-h-[44px] pl-10 pr-10 py-2.5 rounded-xl bg-[#0b0f14] border border-[#253244] text-sm text-[#f3f5f8] placeholder:text-[#6b7b90] focus:border-amber-500/70 focus:outline-none transition-colors"
+              className="w-full min-h-[44px] pl-10 pr-10 py-2.5 rounded-full bg-white border border-[#D4E2D9] text-sm text-[#152B1F] placeholder:text-[#789082] focus:border-[#1D4B34] focus:outline-none transition-colors shadow-2xs"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => onSearchQueryChange('')}
                 aria-label="Clear search"
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-[#8b9bb0] hover:text-[#f3f5f8] hover:bg-[#1a2330] cursor-pointer"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-full text-[#607A6B] hover:text-[#152B1F] hover:bg-[#ECF3EE] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -200,100 +257,382 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
           </div>
         </section>
 
-        <hr className="border-[#1e2938]" />
-
-        {/* Ingredient Matcher ("What's in my kitchen?") */}
-        <section aria-label="Ingredient matcher" className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-[#f3f5f8]">
-              What&apos;s in my kitchen?
-            </h2>
+        {/* Visual Icon Pantry Picker ("What's in my kitchen?") */}
+        <section aria-label="Visual ingredient matcher" className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-bold text-[#152B1F]">
+                What&apos;s in my kitchen?
+              </h2>
+              <p className="text-[11px] text-[#5B7466]">
+                Tap icons to match recipes — no typing needed
+              </p>
+            </div>
             {onHandIngredients.length > 0 && (
               <button
                 type="button"
                 onClick={onClearIngredients}
-                className="text-xs font-medium text-[#9aa8ba] hover:text-amber-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="text-xs font-semibold text-[#1D4B34] hover:underline whitespace-nowrap shrink-0 cursor-pointer tabular-nums"
               >
                 Clear ({onHandIngredients.length})
               </button>
             )}
           </div>
 
-          <form onSubmit={handleIngredientSubmit} className="flex gap-2">
+          {/* Tappable Soft-Botanical Visual Icon Grid */}
+          <div className="grid grid-cols-4 gap-2">
+            {VISUAL_PANTRY_TILES.map(({ term, label, tint, Icon }) => {
+              const selected = onHandLowerSet.has(term.toLowerCase());
+              return (
+                <button
+                  key={term}
+                  type="button"
+                  onClick={() =>
+                    selected ? onRemoveIngredient(term) : onAddIngredient(term)
+                  }
+                  aria-pressed={selected}
+                  className={`relative min-h-[76px] p-1.5 rounded-2xl border flex flex-col items-center justify-center gap-1 transition-all cursor-pointer ${
+                    selected
+                      ? 'bg-[#DCF3E5] border-[#1D4B34] text-[#143B28] shadow-xs'
+                      : `${tint} border-[#DCE6DF] text-[#223D2F] hover:border-[#9AB7A6]`
+                  }`}
+                >
+                  <Icon className="w-6 h-6" strokeWidth={1.25} />
+                  <span className="text-[10px] font-semibold leading-none truncate max-w-full px-0.5">
+                    {label}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className={`absolute -bottom-1 -right-1 w-4.5 h-4.5 rounded-full flex items-center justify-center border ${
+                      selected
+                        ? 'bg-[#1D4B34] border-[#1D4B34] text-white'
+                        : 'bg-white border-[#CBDAD0] text-[#1D4B34]'
+                    }`}
+                  >
+                    {selected ? (
+                      <Check className="w-2.5 h-2.5 stroke-[3]" />
+                    ) : (
+                      <Plus className="w-2.5 h-2.5 stroke-[2.5]" />
+                    )}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Optional text input for any ingredient beyond the 20 visual tiles */}
+          <form onSubmit={handleIngredientSubmit} className="flex gap-2 pt-0.5">
             <input
               type="text"
               value={ingredientDraft}
               onChange={(e) => setIngredientDraft(e.target.value)}
-              placeholder="Add ingredient (e.g. chicken)"
-              aria-label="Add ingredient on hand"
+              placeholder="Other ingredient (e.g. guajillo, spinach)"
+              aria-label="Add custom ingredient on hand"
               autoComplete="off"
-              className="flex-1 min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl bg-[#0b0f14] border border-[#253244] text-sm text-[#f3f5f8] placeholder:text-[#6b7b90] focus:border-emerald-500/70 focus:outline-none transition-colors"
+              className="flex-1 min-w-0 min-h-[42px] px-3.5 py-2 rounded-full bg-white border border-[#D4E2D9] text-xs sm:text-sm text-[#152B1F] placeholder:text-[#789082] focus:border-[#1D4B34] focus:outline-none transition-colors"
             />
             <button
               type="submit"
-              className="min-h-[44px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-[#05130d] font-semibold text-sm inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+              className="min-h-[42px] px-4 rounded-full bg-[#1D4B34] hover:bg-[#163A27] text-white font-semibold text-xs sm:text-sm inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
             >
               <Plus className="w-4 h-4" aria-hidden="true" />
               Add
             </button>
           </form>
 
-          {/* Active on-hand ingredient chips */}
-          {onHandIngredients.length > 0 && (
-            <div className="flex flex-wrap gap-1.5" role="list" aria-label="Ingredients on hand">
-              {onHandIngredients.map((item) => (
+          {/* Removable chips for custom typed ingredients */}
+          {customOnHand.length > 0 && (
+            <div
+              className="flex flex-wrap gap-1.5"
+              role="list"
+              aria-label="Custom ingredients on hand"
+            >
+              {customOnHand.map((item) => (
                 <button
                   key={item}
                   type="button"
                   onClick={() => onRemoveIngredient(item)}
                   title={`Remove ${item}`}
-                  className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-200 hover:bg-emerald-500/25 text-xs font-medium transition-colors cursor-pointer"
+                  className="min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#DCF3E5] border border-[#1D4B34]/45 text-[#143B28] hover:bg-[#CBEAD7] text-xs font-semibold transition-colors cursor-pointer"
                 >
                   <span>{item}</span>
-                  <X className="w-3.5 h-3.5 text-emerald-300" aria-hidden="true" />
+                  <X className="w-3.5 h-3.5 text-[#1D4B34]" aria-hidden="true" />
                 </button>
               ))}
             </div>
           )}
 
-          {/* Quick-add popular ingredients */}
-          <div>
-            <p className="text-xs text-[#8594a8] mb-2">Quick add</p>
-            <div className="flex flex-wrap gap-1.5">
-              {QUICK_ADD_INGREDIENTS.map((item) => {
-                const selected = onHandLowerSet.has(item.toLowerCase());
-                return (
-                  <button
-                    key={item}
-                    type="button"
-                    onClick={() =>
-                      selected ? onRemoveIngredient(item) : onAddIngredient(item)
-                    }
-                    className={`min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap cursor-pointer ${
-                      selected
-                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200'
-                        : 'bg-[#141c27] border-[#253244] text-[#b4c0cf] hover:text-[#f3f5f8] hover:border-[#3b4d66]'
-                    }`}
-                  >
-                    {selected ? `✓ ${item}` : `+ ${item}`}
-                  </button>
-                );
-              })}
+          {/* Extensive Collapsible Spice & Chile Rack (right next to kitchen ingredients, collapsed by default) */}
+          <div className="rounded-2xl bg-white border border-[#DCE6DF] overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setSpiceRackOpen((prev) => !prev)}
+              aria-expanded={spiceRackOpen}
+              className="w-full min-h-[48px] px-3 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-[#F5F9F6] transition-colors cursor-pointer"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="w-7 h-7 rounded-xl bg-[#F6ECE8] text-[#9A421D] flex items-center justify-center shrink-0">
+                  <PepperIcon className="w-4.5 h-4.5" strokeWidth={1.35} />
+                </span>
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-[#152B1F] leading-tight">
+                    Spice &amp; Chile Rack
+                  </div>
+                  <div className="text-[10.5px] text-[#617A6C] truncate">
+                    Herbs, global spices, Mexican &amp; Asian chiles
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span className="text-xs font-bold text-[#1D4B34] tabular-nums">
+                  {ownedSpices.length}/{ALL_SPICE_RACK_ITEMS.length}
+                </span>
+                {spiceRackOpen ? (
+                  <ChevronUp className="w-4 h-4 text-[#5B7466]" />
+                ) : (
+                  <ChevronDown className="w-4 h-4 text-[#5B7466]" />
+                )}
+              </div>
+            </button>
+
+            {spiceRackOpen && (
+              <div className="px-3 pb-3 pt-2.5 border-t border-[#E6EEE9] space-y-3">
+                <div className="flex items-center justify-between gap-2 text-[11px] text-[#5B7466]">
+                  <span>Check what&apos;s in your rack</span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => onSetOwnedSpices([...BASIC_SPICE_RACK_ITEMS])}
+                      className="text-[#1D4B34] hover:underline font-semibold cursor-pointer"
+                    >
+                      Basics
+                    </button>
+                    <span aria-hidden="true">·</span>
+                    <button
+                      type="button"
+                      onClick={() => onSetOwnedSpices([...ALL_SPICE_RACK_ITEMS])}
+                      className="text-[#1D4B34] hover:underline font-semibold cursor-pointer"
+                    >
+                      All
+                    </button>
+                    <span aria-hidden="true">·</span>
+                    <button
+                      type="button"
+                      onClick={() => onSetOwnedSpices([])}
+                      className="text-[#5B7466] hover:text-[#152B1F] font-semibold cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  </div>
+                </div>
+
+                {/* Quick search inside the extensive spice & chile rack */}
+                <div className="relative">
+                  <Search
+                    className="w-3.5 h-3.5 text-[#668071] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="search"
+                    value={spiceSearch}
+                    onChange={(e) => setSpiceSearch(e.target.value)}
+                    placeholder="Find spice or chile (e.g. guajillo, gochugaru)..."
+                    aria-label="Filter spice and chile rack"
+                    className="w-full min-h-[36px] pl-8 pr-8 py-1.5 rounded-full bg-[#F6F9F6] border border-[#D4E2D9] text-xs text-[#152B1F] placeholder:text-[#789082] focus:border-[#1D4B34] focus:bg-white focus:outline-none"
+                  />
+                  {spiceSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setSpiceSearch('')}
+                      aria-label="Clear spice search"
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full flex items-center justify-center text-[#607A6B] hover:bg-[#E7F0EA] cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                <div className="max-h-[290px] overflow-y-auto cookbook-scroll pr-1 space-y-3">
+                  {filteredSpiceGroups.length === 0 ? (
+                    <p className="text-xs text-[#6B8275] py-3 text-center">
+                      No spices or chiles match &ldquo;{spiceSearch}&rdquo;.
+                    </p>
+                  ) : (
+                    filteredSpiceGroups.map((group) => (
+                      <div key={group.id} className="space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] font-bold text-[#3A5647] flex items-center gap-1">
+                            {(group.id === 'mexican_chiles' ||
+                              group.id === 'asian_chiles') && (
+                              <Flame
+                                className="w-3 h-3 text-[#C25423]"
+                                aria-hidden="true"
+                              />
+                            )}
+                            {group.label}
+                          </span>
+                          <span className="text-[10px] text-[#758C7F] tabular-nums">
+                            {
+                              group.spices.filter((s) => ownedSpicesSet.has(s))
+                                .length
+                            }
+                            /{group.spices.length}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {group.spices.map((spice) => {
+                            const checked = ownedSpicesSet.has(spice);
+                            return (
+                              <button
+                                key={spice}
+                                type="button"
+                                onClick={() => onToggleSpice(spice)}
+                                aria-pressed={checked}
+                                className={`min-h-[34px] px-2 py-1 rounded-xl text-left text-[11.5px] flex items-center gap-1.5 border transition-colors cursor-pointer ${
+                                  checked
+                                    ? 'bg-[#EAF6EF] border-[#9ECBAE] text-[#173A28] font-semibold'
+                                    : 'bg-[#F8FAF8] border-[#E2EAE4] text-[#5E7668] hover:text-[#233E30]'
+                                }`}
+                              >
+                                <span
+                                  aria-hidden="true"
+                                  className={`w-3.5 h-3.5 rounded border flex items-center justify-center shrink-0 ${
+                                    checked
+                                      ? 'bg-[#1D4B34] border-[#1D4B34] text-white'
+                                      : 'border-[#B8CABE]'
+                                  }`}
+                                >
+                                  {checked && (
+                                    <Check className="w-2.5 h-2.5 stroke-[3]" />
+                                  )}
+                                </span>
+                                <span className="truncate capitalize">
+                                  {spice}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Pantry Staples Toggle & Collapsible Panel (below Spice & Chile Rack) */}
+          <div className="rounded-2xl bg-white border border-[#DCE6DF] p-3">
+            <div className="flex items-center justify-between gap-2">
+              <label className="flex items-center gap-2.5 min-h-[38px] cursor-pointer flex-1 select-none">
+                <input
+                  type="checkbox"
+                  checked={pantryEnabled}
+                  onChange={(e) => onPantryEnabledChange(e.target.checked)}
+                  className="sr-only"
+                />
+                <span
+                  aria-hidden="true"
+                  className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
+                    pantryEnabled
+                      ? 'bg-[#1D4B34] border-[#1D4B34] text-white'
+                      : 'bg-[#F4F7F3] border-[#B9CBBF]'
+                  }`}
+                >
+                  {pantryEnabled && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                </span>
+                <span className="text-xs font-semibold text-[#1D3628] leading-snug">
+                  Assume pantry staples on hand
+                </span>
+              </label>
+
+              <button
+                type="button"
+                onClick={() => setStaplesOpen((prev) => !prev)}
+                aria-expanded={staplesOpen}
+                aria-label="Customize pantry staples"
+                className="min-h-[38px] px-2.5 rounded-xl text-xs font-semibold text-[#4B6658] hover:text-[#152B1F] hover:bg-[#EDF3EE] inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <span className="tabular-nums">
+                  {enabledStaples.length}/{DEFAULT_PANTRY_STAPLES.length}
+                </span>
+                {staplesOpen ? (
+                  <ChevronUp className="w-3.5 h-3.5" />
+                ) : (
+                  <ChevronDown className="w-3.5 h-3.5" />
+                )}
+              </button>
             </div>
+
+            {staplesOpen && (
+              <div className="mt-3 pt-3 border-t border-[#E6EEE9] space-y-2.5">
+                <div className="flex items-center justify-between text-[11px] text-[#5B7466]">
+                  <span>Staples assumed on hand</span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => onSetAllStaples([...DEFAULT_PANTRY_STAPLES])}
+                      className="text-[#1D4B34] hover:underline font-semibold cursor-pointer"
+                    >
+                      All
+                    </button>
+                    <span aria-hidden="true">·</span>
+                    <button
+                      type="button"
+                      onClick={() => onSetAllStaples([])}
+                      className="text-[#5B7466] hover:text-[#152B1F] font-semibold cursor-pointer"
+                    >
+                      None
+                    </button>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {DEFAULT_PANTRY_STAPLES.map((staple) => {
+                    const checked = enabledStaplesSet.has(staple);
+                    return (
+                      <button
+                        key={staple}
+                        type="button"
+                        onClick={() => onToggleStaple(staple)}
+                        className={`min-h-[36px] px-2.5 py-1.5 rounded-xl text-left text-xs flex items-center gap-2 border transition-colors cursor-pointer ${
+                          checked
+                            ? 'bg-[#EAF6EF] border-[#9ECBAE] text-[#173A28] font-medium'
+                            : 'bg-[#F8FAF8] border-[#E2EAE4] text-[#6E8578] hover:text-[#2F4A3B]'
+                        }`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={`w-3.5 h-3.5 rounded border flex items-center justify-center shrink-0 ${
+                            checked
+                              ? 'bg-[#1D4B34] border-[#1D4B34] text-white'
+                              : 'border-[#B8CABE]'
+                          }`}
+                        >
+                          {checked && <Check className="w-2.5 h-2.5 stroke-[3]" />}
+                        </span>
+                        <span className="truncate">{staple}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Match Mode Segmented Control */}
           <div className="pt-1">
             <div className="flex items-center justify-between mb-1.5">
-              <span className="text-xs font-semibold text-[#9aa8ba]">Match Mode</span>
+              <span className="text-xs font-bold text-[#3D594A]">Match Mode</span>
               {onHandIngredients.length === 0 && (
-                <span className="text-[11px] text-[#75859b]">Add an ingredient first</span>
+                <span className="text-[11px] text-[#6D8577]">
+                  Tap an icon above first
+                </span>
               )}
             </div>
             <div
               role="group"
               aria-label="Ingredient match mode"
-              className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#0b0f14] border border-[#232e3f]"
+              className="grid grid-cols-3 gap-1 p-1 rounded-full bg-[#E5EEE8] border border-[#D4E2D9]"
             >
               {(
                 [
@@ -308,10 +647,10 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
                     key={m.key}
                     type="button"
                     onClick={() => onMatchModeChange(m.key)}
-                    className={`min-h-[40px] px-2 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                    className={`min-h-[38px] px-2 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                       active
-                        ? 'bg-amber-500 text-[#120d04]'
-                        : 'text-[#9aa8ba] hover:text-[#f3f5f8] hover:bg-[#141c27]'
+                        ? 'bg-[#1D4B34] text-white shadow-2xs'
+                        : 'text-[#395546] hover:text-[#152B1F]'
                     }`}
                   >
                     {m.label}
@@ -320,114 +659,115 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
               })}
             </div>
           </div>
+        </section>
 
-          {/* Pantry Staples Toggle & Collapsible Panel */}
-          <div className="rounded-xl bg-[#0d131b] border border-[#232e3f] p-3">
-            <div className="flex items-center justify-between gap-2">
-              <label className="flex items-center gap-2.5 min-h-[40px] cursor-pointer flex-1 select-none">
-                <input
-                  type="checkbox"
-                  checked={pantryEnabled}
-                  onChange={(e) => onPantryEnabledChange(e.target.checked)}
-                  className="sr-only"
-                />
-                <span
-                  aria-hidden="true"
-                  className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
-                    pantryEnabled
-                      ? 'bg-emerald-500 border-emerald-400 text-[#05130d]'
-                      : 'bg-[#0b0f14] border-[#3a4a62]'
+        <hr className="border-[#DFE8E2]" />
+
+        {/* My Personal Lists (All / Favorites / Want to Cook / Cooked) */}
+        <section aria-label="My personal recipe lists" className="space-y-2">
+          <span className="block text-xs font-bold text-[#3D594A]">
+            My Lists
+          </span>
+          <div className="grid grid-cols-2 gap-1.5">
+            {(
+              [
+                {
+                  key: 'all',
+                  label: 'All Recipes',
+                  count: null,
+                  Icon: ServePlateIcon,
+                },
+                {
+                  key: 'favorites',
+                  label: 'Favorites',
+                  count: personalCounts.favorites,
+                  Icon: Heart,
+                },
+                {
+                  key: 'want_to_cook',
+                  label: 'Want to Cook',
+                  count: personalCounts.wantToCook,
+                  Icon: Bookmark,
+                },
+                {
+                  key: 'cooked',
+                  label: 'Cooked',
+                  count: personalCounts.cooked,
+                  Icon: CheckCircle2,
+                },
+              ] as const
+            ).map((item) => {
+              const active = personalFilter === item.key;
+              const Icon = item.Icon;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => onPersonalFilterChange(item.key)}
+                  aria-pressed={active}
+                  className={`min-h-[42px] px-3 py-2 rounded-2xl border text-xs font-semibold flex items-center justify-between gap-1.5 transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-[#DCF3E5] border-[#1D4B34] text-[#143B28]'
+                      : 'bg-white border-[#D4E2D9] text-[#264234] hover:border-[#9EB9AA]'
                   }`}
                 >
-                  {pantryEnabled && <Check className="w-3.5 h-3.5 stroke-[3]" />}
-                </span>
-                <span className="text-xs font-medium text-[#e2e8f0] leading-snug">
-                  Assume pantry staples on hand
-                </span>
-              </label>
-
-              <button
-                type="button"
-                onClick={() => setStaplesOpen((prev) => !prev)}
-                aria-expanded={staplesOpen}
-                aria-label="Customize pantry staples"
-                className="min-h-[40px] px-2.5 rounded-lg text-xs font-medium text-[#9aa8ba] hover:text-[#f3f5f8] hover:bg-[#182230] inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <span className="tabular-nums">
-                  {enabledStaples.length}/{DEFAULT_PANTRY_STAPLES.length}
-                </span>
-                {staplesOpen ? (
-                  <ChevronUp className="w-3.5 h-3.5" />
-                ) : (
-                  <ChevronDown className="w-3.5 h-3.5" />
-                )}
-              </button>
-            </div>
-
-            {staplesOpen && (
-              <div className="mt-3 pt-3 border-t border-[#1e2938] space-y-2.5">
-                <div className="flex items-center justify-between text-[11px] text-[#8594a8]">
-                  <span>Toggle staples assumed in your pantry</span>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => onSetAllStaples([...DEFAULT_PANTRY_STAPLES])}
-                      className="text-amber-400 hover:text-amber-300 font-medium cursor-pointer"
+                  <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+                    <Icon
+                      className={`w-3.5 h-3.5 shrink-0 ${
+                        active ? 'text-[#1D4B34]' : 'text-[#5C7567]'
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">{item.label}</span>
+                  </span>
+                  {item.count !== null && (
+                    <span
+                      className={`text-[11px] tabular-nums font-bold shrink-0 ${
+                        active ? 'text-[#1D4B34]' : 'text-[#627B6D]'
+                      }`}
                     >
-                      All
-                    </button>
-                    <span aria-hidden="true">·</span>
-                    <button
-                      type="button"
-                      onClick={() => onSetAllStaples([])}
-                      className="text-[#9aa8ba] hover:text-[#f3f5f8] font-medium cursor-pointer"
-                    >
-                      None
-                    </button>
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {DEFAULT_PANTRY_STAPLES.map((staple) => {
-                    const checked = enabledStaplesSet.has(staple);
-                    return (
-                      <button
-                        key={staple}
-                        type="button"
-                        onClick={() => onToggleStaple(staple)}
-                        className={`min-h-[36px] px-2.5 py-1.5 rounded-lg text-left text-xs flex items-center gap-2 border transition-colors cursor-pointer ${
-                          checked
-                            ? 'bg-[#16212e] border-emerald-500/35 text-[#e6edf5]'
-                            : 'bg-[#0b0f14] border-[#1f2a3a] text-[#7c8ca1] hover:text-[#b4c0cf]'
-                        }`}
-                      >
-                        <span
-                          aria-hidden="true"
-                          className={`w-3.5 h-3.5 rounded border flex items-center justify-center shrink-0 ${
-                            checked
-                              ? 'bg-emerald-500 border-emerald-400 text-[#05130d]'
-                              : 'border-[#3a4a62]'
-                          }`}
-                        >
-                          {checked && <Check className="w-2.5 h-2.5 stroke-[3]" />}
-                        </span>
-                        <span className="truncate">{staple}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
+                      {item.count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
         </section>
 
-        <hr className="border-[#1e2938]" />
+        {/* Cooking Technique, Category & Source Dropdowns */}
+        <section
+          aria-label="Cooking technique, category, and source filters"
+          className="space-y-3"
+        >
+          <div>
+            <label
+              htmlFor="technique-filter"
+              className="block text-xs font-bold text-[#3D594A] mb-1.5"
+            >
+              Cooking Technique
+            </label>
+            <select
+              id="technique-filter"
+              value={techniqueFilter}
+              onChange={(e) => onTechniqueFilterChange(e.target.value)}
+              className="w-full min-h-[44px] px-3.5 py-2 rounded-2xl bg-white border border-[#D4E2D9] text-sm text-[#152B1F] focus:border-[#1D4B34] focus:outline-none cursor-pointer"
+            >
+              <option value="">
+                All Techniques ({techniqueOptions.length})
+              </option>
+              {techniqueOptions.map((tech) => (
+                <option key={tech.name} value={tech.name}>
+                  {tech.name} ({tech.count.toLocaleString()})
+                </option>
+              ))}
+            </select>
+          </div>
 
-        {/* Category, Source & Saved Filters */}
-        <section aria-label="Category, source, and saved filters" className="space-y-3.5">
           <div>
             <label
               htmlFor="category-filter"
-              className="block text-xs font-semibold text-[#9aa8ba] mb-1.5"
+              className="block text-xs font-bold text-[#3D594A] mb-1.5"
             >
               Category
             </label>
@@ -435,7 +775,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
               id="category-filter"
               value={categoryFilter}
               onChange={(e) => onCategoryFilterChange(e.target.value)}
-              className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#0b0f14] border border-[#253244] text-sm text-[#f3f5f8] focus:border-amber-500/70 focus:outline-none cursor-pointer"
+              className="w-full min-h-[44px] px-3.5 py-2 rounded-2xl bg-white border border-[#D4E2D9] text-sm text-[#152B1F] focus:border-[#1D4B34] focus:outline-none cursor-pointer"
             >
               <option value="">All Categories ({categoryOptions.length})</option>
               {categoryOptions.map((cat) => (
@@ -449,7 +789,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
           <div>
             <label
               htmlFor="source-filter"
-              className="block text-xs font-semibold text-[#9aa8ba] mb-1.5"
+              className="block text-xs font-bold text-[#3D594A] mb-1.5"
             >
               Book / Source
             </label>
@@ -457,7 +797,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
               id="source-filter"
               value={sourceFilter}
               onChange={(e) => onSourceFilterChange(e.target.value)}
-              className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#0b0f14] border border-[#253244] text-sm text-[#f3f5f8] focus:border-amber-500/70 focus:outline-none cursor-pointer"
+              className="w-full min-h-[44px] px-3.5 py-2 rounded-2xl bg-white border border-[#D4E2D9] text-sm text-[#152B1F] focus:border-[#1D4B34] focus:outline-none cursor-pointer"
             >
               <option value="">All Sources ({sourceOptions.length})</option>
               {sourceOptions.map((src) => (
@@ -467,44 +807,67 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
               ))}
             </select>
           </div>
+        </section>
 
+        {/* Quiet Collapsible Backup / Restore Device Data */}
+        <section
+          aria-label="Backup and restore device data"
+          className="rounded-2xl bg-white/80 border border-[#DCE6DF] overflow-hidden"
+        >
           <button
             type="button"
-            onClick={() => onFavoritesOnlyChange(!favoritesOnly)}
-            aria-pressed={favoritesOnly}
-            className={`w-full min-h-[46px] px-4 py-2.5 rounded-xl border text-sm font-semibold flex items-center justify-between transition-colors cursor-pointer ${
-              favoritesOnly
-                ? 'bg-amber-500/15 border-amber-500/55 text-amber-200'
-                : 'bg-[#141c27] border-[#253244] text-[#d5deea] hover:bg-[#1a2433] hover:border-[#374860]'
-            }`}
+            onClick={() => setBackupOpen((prev) => !prev)}
+            aria-expanded={backupOpen}
+            className="w-full min-h-[42px] px-3.5 py-2 flex items-center justify-between text-xs font-semibold text-[#476455] hover:text-[#152B1F] cursor-pointer"
           >
-            <span className="inline-flex items-center gap-2 whitespace-nowrap">
-              <Bookmark
-                className={`w-4 h-4 ${favoritesOnly ? 'fill-amber-400 text-amber-400' : 'text-[#8e9eb3]'}`}
-                aria-hidden="true"
-              />
-              Saved / Favorites
-            </span>
-            <span
-              className={`text-xs tabular-nums font-medium ${
-                favoritesOnly ? 'text-amber-300' : 'text-[#8594a8]'
-              }`}
-            >
-              {favoritesCount.toLocaleString()}
-            </span>
+            <span>Backup / Restore My Data</span>
+            {backupOpen ? (
+              <ChevronUp className="w-3.5 h-3.5" />
+            ) : (
+              <ChevronDown className="w-3.5 h-3.5" />
+            )}
           </button>
+          {backupOpen && (
+            <div className="px-3.5 pb-3 pt-1 border-t border-[#E6EEE9] space-y-2">
+              <p className="text-[11px] text-[#607A6B] leading-relaxed">
+                Your favorites, want-to-cook list, cooked log, notes, and spice
+                rack are saved locally on this device. Export a backup file to
+                transfer them anytime.
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={onExportPersonalData}
+                  className="min-h-[38px] px-3 rounded-xl bg-[#EEF5F0] hover:bg-[#DCF3E5] border border-[#CFE0D5] text-xs font-semibold text-[#1D4B34] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                  Export
+                </button>
+                <button
+                  type="button"
+                  onClick={onImportPersonalData}
+                  className="min-h-[38px] px-3 rounded-xl bg-white hover:bg-[#EEF5F0] border border-[#CFE0D5] text-xs font-semibold text-[#1D4B34] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+                  Restore
+                </button>
+              </div>
+            </div>
+          )}
         </section>
       </div>
 
-      {/* Mobile convenience CTA at bottom of Filter tab */}
+      {/* Mobile convenience CTA at bottom of Kitchen tab */}
       {onViewResultsMobile && (
-        <div className="lg:hidden p-3 border-t border-[#1e2938] bg-[#10161e]">
+        <div className="md:hidden p-3 border-t border-[#DCE6DF] bg-[#F4F7F3]">
           <button
             type="button"
             onClick={onViewResultsMobile}
-            className="w-full min-h-[46px] rounded-xl bg-amber-500 hover:bg-amber-400 text-[#120d04] font-semibold text-sm transition-colors cursor-pointer tabular-nums"
+            className="w-full min-h-[46px] rounded-full bg-[#1D4B34] hover:bg-[#163A27] text-white font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer tabular-nums shadow-xs"
           >
-            View {resultCount.toLocaleString()} {resultCount === 1 ? 'Recipe' : 'Recipes'}
+            <ServePlateIcon className="w-4 h-4" strokeWidth={1.6} />
+            Show {resultCount.toLocaleString()}{' '}
+            {resultCount === 1 ? 'Recipe' : 'Recipes'}
           </button>
         </div>
       )}
