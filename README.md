@@ -1,0 +1,132 @@
+# Kitchen Cookbook
+
+A fast, offline-friendly personal cookbook web app for searching, browsing, and ingredient-matching across **10,830 modern and vintage recipes**—designed for phones, tablets, and desktops on the kitchen counter.
+
+Built as a 100% client-side static app with zero accounts, zero servers, and all personal data stored privately on your device (`localStorage`) with one-click JSON backup and restore.
+
+---
+
+## Features
+
+### Visual Ingredient Matching & Kitchen Pantry
+- **What's In My Kitchen**: Tap botanical ingredient tiles or type any custom ingredient to instantly rank recipes by what you already have on hand.
+- **Match Modes**: Filter by **All**, **Exact Match**, or **Missing 1–2** ingredients.
+- **Collapsible Spice & Chile Rack (129 items)**: Searchable rack covering everyday herbs, global spices, spice blends, **Mexican & Latin chiles** (fresh, dried, smoked, and pastes like guajillo, ancho, árbol, pasilla, morita, habanero), and **Asian hot peppers & aromatics** (Thai bird's eye, Sichuan peppercorn, gochugaru, gochujang, doubanjiang, togarashi, chili crisp, and more).
+- **Pantry Staples**: Toggle common staples (salt, pepper, oil, butter, flour, sugar, garlic, onion, etc.) assumed to be on hand, customizable item by item.
+
+### Smart Browsing & Filtering
+- **Collection Era**: Switch between **All (10,830)**, **Modern (4,513)**, and **Vintage (6,317)**.
+- **Cooking Technique (16 techniques)**: Filter by **Sous Vide**, Baking, Roasting, Slow Cooking, Simmering & Stewing, Boiling & Poaching, Sautéing & Pan-Frying, Stir-Frying, Deep-Frying, Grilling & Broiling, Steaming, Pressure Cooking, Microwaving, No-Cook & Chilling, Pickling & Preserving, or Candy & Confectionery.
+- **Category & Book / Source**: Narrow down by dish category or any of the 23 source cookbooks.
+- **Surprise Me**: Pick a random recipe from your current filtered results.
+
+### Hands-On Cook View
+- **Interactive Ingredient & Step Checklists**: Tap ingredients as you gather them and steps as you finish them, with progress counts and a quick Clear button.
+- **Serving Scaler**: Instantly scale ingredient quantities (`½×`, `1×`, `2×`, `3×`) with clean fraction formatting.
+- **Tap-to-Start Kitchen Timers**: Durations mentioned in recipe steps (e.g. `20 min`, `1 hour`) become one-tap countdown timers with pause/resume and a gentle completion chime.
+- **Sous Vide Support**: Custom immersion circulator icon, **Water Bath** temperature indicator, and step labels tailored to water-bath cooking (**Heat Bath**, **Bag & Seal**, **Sous Vide**).
+- **Kitchen Comforts**: Keep Screen Awake (`Wake Lock` API), adjustable reading text size (`A` / `A+` / `A++`), and clean print layout.
+
+### Personal Tracking & Custom Recipes (Saved Locally)
+- **Favorites**, **Want to Cook**, and **Cooked Log**: Track favorite dishes, bookmark future meals, and log the date and meal (**Breakfast**, **Brunch**, **Lunch**, **Afternoon Tea**, **Snack**, **Appetizer**, **Dinner**, **Dessert**, **Late Night**, or **Holiday / Gathering**).
+- **Collapsible My Notes & Cook Log**: Rolled up by default to keep recipes uncluttered; expand anytime to jot substitutions, spice tweaks, or cooking notes.
+- **Add Your Own Recipes**: Use **+ Add Recipe** in the top bar to save personal recipes directly on your device—searchable and filterable alongside the built-in collection.
+- **Backup / Restore**: Export all personal recipes, favorites, want-to-cook items, cook logs, notes, pantry staples, and spice rack selections to a single JSON file, and restore them on any device.
+- **Load Custom JSON**: Load any compatible cookbook `.json` file directly from your computer without rebuilding the app.
+
+---
+
+## Built-In Recipe Collection
+
+The bundled `public/recipes.json` contains **10,830 recipes** across **23 sources**:
+
+| Collection | Sources | Recipes |
+| :--- | :---: | :---: |
+| **Wikibooks Cookbook** (Modern, CC BY-SA 4.0) | 1 | 3,794 |
+| **Modern Kitchen Collections** (Crockpot, Milk Street, Jamie Oliver, Poultry) | 5 | 693 |
+| **Sous Vide Kitchen Essentials** (Steaks, poultry, pork, seafood, eggs, sides, Crème Brûlée & desserts) | 1 | 26 |
+| **Vintage Cookbooks** (16 classic 1880–1921 books via Project Gutenberg) | 16 | 6,317 |
+| **Total** | **23** | **10,830** |
+
+---
+
+## Tech Stack
+
+- **React 19** + **TypeScript**
+- **Vite 8** (configured with `base: './'` for static & GitHub Pages hosting)
+- **Tailwind CSS v4**
+- **Lucide React** + custom botanical kitchen SVG icons (`src/components/KitchenIcons.tsx`)
+
+---
+
+## Getting Started
+
+### Prerequisites
+- [Node.js](https://nodejs.org/) 18+ (or Bun)
+
+### Local Development
+```bash
+# Install dependencies
+npm install
+
+# Start the development server (http://localhost:3000)
+npm run dev
+```
+
+### Type-Check & Production Build
+```bash
+# Run TypeScript type checks
+npm run lint
+
+# Build static production bundle into dist/
+npm run build
+
+# Preview the production build locally
+npm run preview
+```
+
+---
+
+## Deploying to GitHub Pages
+
+This project is pre-configured for GitHub Pages (`base: './'` in `vite.config.ts` and relative `./recipes.json` fetching):
+
+1. Build the site with `npm run build` (outputs to `dist/`).
+2. Publish `dist/` via GitHub Actions (`actions/deploy-pages`) or by deploying the `dist/` folder to your `gh-pages` branch.
+3. No environment variables, API keys, or backend services are required.
+
+---
+
+## Project Structure
+
+```text
+├── public/
+│   └── recipes.json              # Bundled 10,830-recipe cookbook dataset
+├── src/
+│   ├── App.tsx                   # Main responsive 1/2/3-pane workspace & local state
+│   ├── config.ts                 # Pantry staples, 129-item spice/chile rack, meal times, techniques
+│   ├── types.ts                  # TypeScript interfaces for recipes, logs, and filters
+│   ├── components/
+│   │   ├── AddRecipeModal.tsx    # Modal form to add & save personal recipes locally
+│   │   ├── CookView.tsx          # Reading pane, timers, scaler, checklists, cook log & notes
+│   │   ├── FilterSidebar.tsx     # Visual pantry picker, spice rack, staples & filters
+│   │   ├── KitchenIcons.tsx      # Custom botanical SVG icons (including Sous Vide circulator)
+│   │   └── RecipeList.tsx        # Paginated recipe feed with match badges & quick actions
+│   ├── data/
+│   │   └── sampleCookbook.ts     # Lightweight fallback preview if recipes.json is unavailable
+│   └── utils/
+│       ├── cookbookEngine.ts     # Indexing, accent-insensitive search, matching & ranking
+│       ├── iconMapper.ts         # Ingredient/technique/step icon resolver, scaler & timer parser
+│       └── storage.ts            # localStorage persistence & JSON backup/restore helpers
+├── index.html
+├── package.json
+└── vite.config.ts
+```
+
+---
+
+## Attribution & Data Sources
+
+- **Wikibooks Cookbook** recipes are adapted from the [Wikibooks Cookbook](https://en.wikibooks.org/wiki/Cookbook:Table_of_Contents) and are licensed under [Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)](https://creativecommons.org/licenses/by-sa/4.0/).
+- **Vintage Cookbooks** (1880–1921) are sourced from public-domain texts made available through [Project Gutenberg](https://www.gutenberg.org/).
+- All user-created recipes, notes, favorites, cook logs, and pantry selections stay strictly in your browser's local storage.
