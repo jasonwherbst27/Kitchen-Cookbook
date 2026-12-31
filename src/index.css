@@ -1,0 +1,74 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: var(--font-sans);
+    background-color: #0b0f14;
+    color: #f3f5f8;
+    color-scheme: dark;
+  }
+
+  /* Optical compensation for dark mode legibility */
+  body {
+    letter-spacing: 0.005em;
+  }
+
+  /* Clean accessible focus rings */
+  :focus-visible {
+    outline: 2px solid #f59e0b;
+    outline-offset: 2px;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle dark scrollbars for independent workspace panes */
+.cookbook-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #2a3647 transparent;
+}
+
+.cookbook-scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.cookbook-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.cookbook-scroll::-webkit-scrollbar-thumb {
+  background-color: #273344;
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+.cookbook-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: #3a4a62;
+  background-clip: content-box;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

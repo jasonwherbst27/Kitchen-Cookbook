@@ -1,0 +1,6 @@
+{
+  "name": "Kitchen Cookbook",
+  "description": "Fast, high-contrast personal cookbook for searching, browsing, and ingredient-matching modern and vintage recipes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

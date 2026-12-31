@@ -1,0 +1,294 @@
+{
+  "title": "Kitchen Cookbook (5-Recipe Schema Sample)",
+  "recipe_count": 5,
+  "sources": [
+    {
+      "source_title": "470+ Crockpot Recipes",
+      "recipe_count": 474,
+      "batch_files": [
+        "470_crock_pot_recipes.json"
+      ]
+    },
+    {
+      "source_title": "Milk Street Single Recipes",
+      "recipe_count": 42,
+      "batch_files": [
+        "single_recipe_pdfs_batch1.json",
+        "single_recipe_pdfs_batch2.json",
+        "single_recipe_pdfs_batch3.json"
+      ]
+    },
+    {
+      "source_title": "Jamie Oliver - Sainsbury's Recipes",
+      "recipe_count": 73,
+      "batch_files": [
+        "jamie_oliver_sainsburys_recipes.json"
+      ]
+    },
+    {
+      "source_title": "Jamie Oliver - The Naked Chef 2",
+      "recipe_count": 100,
+      "batch_files": [
+        "jamie_oliver_naked_chef_2.json"
+      ]
+    },
+    {
+      "source_title": "Loose Chicken Scans",
+      "recipe_count": 4,
+      "batch_files": [
+        "loose_chicken_pdfs.json"
+      ]
+    }
+  ],
+  "generated_at": "2026-12-31T18:14:04Z",
+  "notes": "5-recipe verbatim sample extracted from recipes.json (1 Crockpot, 1 Milk Street, 1 Jamie Oliver Sainsburys, 1 Jamie Oliver Naked Chef 2, and 1 loose chicken scan) for previewing and testing inside Google AI Studio.",
+  "recipes": [
+    {
+      "id": "cp-001-16-bean-soup",
+      "title": "16 Bean Soup",
+      "category": "Soup/Stew",
+      "source_title": "470+ Crockpot Recipes",
+      "source_file": "470+_crockpot_recipes.pdf",
+      "ingredients": [
+        "1 package 16 Bean Soup",
+        "3 bay leaves",
+        "1 tablespoon crushed oregano",
+        "2 cans no-fat chicken stock",
+        "Additional water to cover",
+        "3 stalks celery chopped",
+        "3 carrots diced",
+        "1 large onion chopped",
+        "3 cloves garlic sliced",
+        "1 pound turkey Italian sausage sliced",
+        "2 cans stewed (or diced) tomatoes"
+      ],
+      "ingredient_tags": [
+        "chicken",
+        "turkey",
+        "sausage",
+        "carrots",
+        "celery",
+        "onion",
+        "garlic",
+        "tomatoes",
+        "oregano",
+        "bay leaves",
+        "stock"
+      ],
+      "directions": [
+        "Combine first 5 ingredients (liquid should cover mixture by 1\"-2\") in Crock Pot Cook on high for 2 hours Add remaining ingredients and shift cooker to low and cook for additional 3 hours For more zing, add cayenne or crushed red pepper when adding second set of ingredients.",
+        "Serve as complete meal or over rice.",
+        "Freezes well."
+      ],
+      "prep_time": null,
+      "cook_time": "2 hours",
+      "cook_temp_setting": "HIGH",
+      "servings": null,
+      "notes": null,
+      "page": 1
+    },
+    {
+      "id": "ms3-001-kimchi-and-bacon-fried-rice",
+      "title": "Kimchi and Bacon Fried Rice",
+      "category": "Pork",
+      "source_title": "Milk Street Single Recipes",
+      "source_file": "Kimchi_and_Bacon_Fried_Rice__Milk_Street.pdf",
+      "ingredients": [
+        "3 1/4 cups cooked japanese-style short-grain rice, preferably chilled",
+        "6 ounces bacon, preferably thick-cut, chopped",
+        "1 medium yellow onion, finely chopped",
+        "2 cups well-drained napa cabbage kimchi, roughly chopped, plus 2 tablespoons",
+        "kimchi juice",
+        "1 tablespoon soy sauce",
+        "1 cup frozen peas, thawed",
+        "2 teaspoons toasted sesame oil",
+        "4 scallions, thinly sliced on the bias",
+        "kosher salt and ground black pepper",
+        "4 large eggs",
+        "furikake seasoning or nori cut into slivers, to serve (optional)"
+      ],
+      "ingredient_tags": [
+        "bacon",
+        "kimchi",
+        "rice",
+        "eggs",
+        "onion",
+        "scallions",
+        "cabbage",
+        "soy sauce",
+        "sesame oil",
+        "black pepper",
+        "kosher salt"
+      ],
+      "directions": [
+        "If the rice is chilled, using your fingers, break apart any large clumps.",
+        "Set a mesh strainer over a small heatproof bowl and place near the stovetop.",
+        "In a 12-inch nonstick skillet over medium, cook the bacon until well browned, 10 to 12 minutes.",
+        "Scraping the pan, pour into the strainer; reserve the bacon fat.",
+        "Return 1 tablespoon of the fat to the skillet, add the onion and cook over medium, stirring, until softened, 3 to 4 minutes.",
+        "Stir in the rice, breaking up any clumps, 1 to 2 minutes.",
+        "Drizzle the kimchi juice, soy sauce and 1 tablespoon of the bacon fat over the rice and stir to combine.",
+        "Spread the rice in an even layer, increase heat to high and cook until browned on the bottom, about 3 minutes.",
+        "Scrape along the bottom of the pan and flip the rice, then redistribute and cook until again browned on the bottom, another 2 to 3 minutes.",
+        "Stir in the kimchi, bacon, peas, sesame oil and scallions.",
+        "Cook, stirring, until hot, 1 to 2 minutes.",
+        "Taste and season with salt and pepper.",
+        "Transfer to a bowl and cover with foil.",
+        "Wipe out the skillet with paper towels.",
+        "Add 1 tablespoon of the bacon fat and heat over medium-high until beginning to smoke.",
+        "Swirl to coat the pan, then crack an egg in each quadrant.",
+        "Immediately reduce to medium-low and sprinkle with salt and pepper.",
+        "Cook until the whites are set but the yolks are still runny, 2 to 3 minutes.",
+        "Remove the pan from the heat.",
+        "Serve the fried rice on individual plates, topped with a fried egg and sprinkled with furikake."
+      ],
+      "prep_time": null,
+      "cook_time": "40 minutes",
+      "cook_temp_setting": "MEDIUM-HIGH / MEDIUM",
+      "servings": "4 servings",
+      "notes": "Total time listed in source: 40 minutes. his fried rice is a great way to use up kimchi that has been languishing in your refrigerator. Spreading the seasoned rice into an even layer in the skillet and letting it cook undisturbed for a few minutes allows tasty charred bits to form on the T bottom, so don't be impatient and stir too soon. The fried egg that tops each serving not only completes the dish with a hit of protein, but the yolk, when broken, ows onto the rice, adding a... Minor PDF ligature artifacts normalized cleanly.",
+      "page": 1
+    },
+    {
+      "id": "jos-001-ploughman-s-sandwich",
+      "title": "Ploughman's Sandwich",
+      "category": "Main/Snack",
+      "source_title": "Jamie Oliver - Sainsbury's Recipes",
+      "source_file": "Jamie Oliver - Sainsburys Recipes.pdf",
+      "ingredients": [
+        "Olive oil",
+        "1 red onion, cut into thick slices through the root",
+        "6 tablespoons balsamic vinegar",
+        "Salt and pepper",
+        "8 thick slices Raisin and Rosemary bread",
+        "A couple of knobs butter",
+        "1 curly leaf lettuce",
+        "225g Strong Cheddar Cheese, thickly sliced"
+      ],
+      "ingredient_tags": [
+        "cheddar",
+        "cheese",
+        "butter",
+        "bread",
+        "onion",
+        "red onion",
+        "lettuce",
+        "raisin",
+        "rosemary",
+        "olive oil",
+        "balsamic vinegar",
+        "vinegar",
+        "salt"
+      ],
+      "directions": [
+        "To make the onion marmalade, heat a little oil in a pan, throw in the onion and leave on a low heat to cook down slowly, adding a little water if needed.",
+        "When soft add the balsamic vinegar and continue to cook for a few minutes.",
+        "Season the marmalade to taste.",
+        "Spread the Raisin and Rosemary Bread with butter and make up each sandwich with lettuce leaves, onion marmalade, a couple of slices of Cheddar and seasoning."
+      ],
+      "prep_time": null,
+      "cook_time": "30 mins to 1 hour",
+      "cook_temp_setting": null,
+      "servings": "4",
+      "notes": "Prep and cook time (combined, as stated in source): 30 mins to 1 hour. Nutrition Info (per serving): 756 calories, 49 g fat.",
+      "page": 4
+    },
+    {
+      "id": "jonc2-002-baked-jerusalem-artichokes-breadcrumbs-thyme-and-lemon",
+      "title": "Baked Jerusalem Artichokes, Breadcrumbs, Thyme and Lemon",
+      "category": "Side Dish",
+      "source_title": "Jamie Oliver - The Naked Chef 2",
+      "source_file": "Jamie Oliver - The Naked Chef 2.pdf",
+      "ingredients": [
+        "285ml / 1/2 pint double cream or crème fraiche",
+        "Juice of 1 lemon",
+        "2 cloves garlic, peeled and finely chopped",
+        "1 good handful of fresh Thyme, leaves picked and chopped",
+        "3 handfuls of grated Parmesan cheese",
+        "Salt and freshly ground black pepper",
+        "1kg/2lb 3oz Jerusalem artichokes, peeled and sliced as thick as a pencil",
+        "2 good handfuls of fresh breadcrumbs",
+        "Olive oil"
+      ],
+      "ingredient_tags": [
+        "cream",
+        "crème fraiche",
+        "parmesan",
+        "cheese",
+        "breadcrumbs",
+        "artichokes",
+        "garlic",
+        "lemon",
+        "thyme",
+        "olive oil",
+        "salt",
+        "black pepper"
+      ],
+      "directions": [
+        "Preheat your oven to 220°C/425°F/Gas7.",
+        "In a bowl mix your cream, lemon juice, garlic half the thyme and most of the Parmesan, and season well to taste.",
+        "Throw in the sliced Jerusalem artichokes.",
+        "Mix well and place everything in an ovenproof baking dish.",
+        "Mix the breadcrumbs with the rest of the thyme and Parmesan and some salt and pepper.",
+        "Sprinkle all the flavoured breadcrumbs over the artichokes and drizzle with a little olive oil.",
+        "Bake in the oven for around 30 minutes until the artichokes are tender and the breadcrumbs golden."
+      ],
+      "prep_time": null,
+      "cook_time": null,
+      "cook_temp_setting": "220°C/425°F/Gas7",
+      "servings": "4-6",
+      "notes": null,
+      "page": 8
+    },
+    {
+      "id": "lc-001-honey-mustard-glazed-chicken-bake",
+      "title": "Honey Mustard-Glazed Chicken Bake",
+      "category": "Chicken",
+      "source_title": "Loose Chicken Scans",
+      "source_file": "honey mustard chicken",
+      "ingredients": [
+        "1 pound parsnips, sliced on an angle",
+        "1 pound Yukon Gold potatoes, scrubbed and quartered",
+        "1/2 pound carrots, quartered lengthwise, then cut into 2-inch pieces",
+        "1 medium red onion, cut into 8 wedges",
+        "2 tablespoons olive oil",
+        "5 sprigs fresh thyme",
+        "Salt",
+        "4 chicken thighs",
+        "4 chicken drumsticks",
+        "Freshly ground black pepper",
+        "3 tablespoons Dijon mustard",
+        "2 tablespoons whole-grain mustard",
+        "2 tablespoons honey",
+        "1 tablespoon brown sugar"
+      ],
+      "ingredient_tags": [
+        "parsnips",
+        "yukon gold potatoes",
+        "carrots",
+        "red onion",
+        "olive oil",
+        "thyme",
+        "chicken thighs",
+        "chicken drumsticks",
+        "dijon mustard",
+        "whole-grain mustard",
+        "honey",
+        "brown sugar",
+        "salt",
+        "black pepper"
+      ],
+      "directions": [
+        "Preheat oven to 425°F. On a large baking sheet, toss parsnips, potatoes, carrots, onion, oil, thyme, and 1/2 teaspoon salt. Place baking sheet in oven and roast vegetables for 15 minutes.",
+        "Remove baking sheet from oven. Arrange chicken pieces in a single layer over vegetables. Sprinkle with 1/2 teaspoon salt and 1/4 teaspoon pepper. Return baking sheet to oven and roast for 15 minutes.",
+        "In medium bowl, whisk together Dijon mustard, whole-grain mustard, honey, and brown sugar. After 15 minutes, remove baking sheet from oven. Drizzle mustard mixture over chicken and vegetables. Return baking sheet to oven and roast for 25 minutes, or until chicken is cooked through (165°F) and vegetables are tender. Serve chicken with vegetables."
+      ],
+      "prep_time": "25 minutes active",
+      "cook_time": "1 hour (total)",
+      "cook_temp_setting": "425°F",
+      "servings": "4 servings",
+      "notes": "Printed page 20 (CHICKEN section). Scanned image PDF transcribed visually (no embedded text layer). Intro note: You can make this sweet glaze a day ahead of time. Tip: Prepare potatoes ahead of time to save time when preparing this meal; to prevent browning, cover potato pieces with cold water and juice from half of a lemon and refrigerate up to 1 day (drain and pat dry before roasting). Nutrition per serving: about 760 calories, 42g protein, 60g carbohydrate, 38g total fat (9g saturated), 8g fiber, 1,105mg sodium.",
+      "page": 1
+    }
+  ]
+}
