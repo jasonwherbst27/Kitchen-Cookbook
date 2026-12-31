@@ -138,9 +138,7 @@ export default function App() {
       }
 
       try {
-        const preparedSample = await tryFetchCookbook(
-          '/assets/aistudio/recipes_sample_d0cad838.json',
-        );
+        const preparedSample = await tryFetchCookbook('./recipes_sample.json');
         if (!cancelled) {
           setCookbook(preparedSample);
           setSelectedRecipeId(preparedSample.recipes[0]?.id ?? null);
