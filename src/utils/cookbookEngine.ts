@@ -292,6 +292,7 @@ export function prepareCookbook(data: CookbookFile): PreparedCookbook {
       _era: era,
       _searchText: searchText,
       _tagsLower: tagsLower,
+      _ingredientsLower: ingredientsJoined.toLowerCase(),
       _proseLower: proseLower,
       _isProseOnly: ingredients.length === 0,
       _directionsCharSplit: charSplit,
@@ -347,12 +348,78 @@ function stripAccents(str: string): string {
   return str.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 }
 
+const GENERIC_CATEGORY_SYNONYMS: Record<string, readonly string[]> = {
+  fish: [
+    'salmon',
+    'cod',
+    'tuna',
+    'trout',
+    'halibut',
+    'haddock',
+    'sole',
+    'bass',
+    'tilapia',
+    'snapper',
+    'mackerel',
+    'flounder',
+    'perch',
+    'catfish',
+    'swordfish',
+    'whitefish',
+    'pollock',
+    'whiting',
+    'plaice',
+    'turbot',
+    'monkfish',
+    'sardine',
+    'herring',
+    'pike',
+    'carp',
+    'mullet',
+    'bream',
+    'anchovy',
+  ],
+  cheese: [
+    'parmesan',
+    'parmigiano',
+    'cheddar',
+    'mozzarella',
+    'gruyere',
+    'gruyère',
+    'feta',
+    'ricotta',
+    'pecorino',
+    'brie',
+    'swiss',
+    'fontina',
+    'mascarpone',
+    'gouda',
+    'provolone',
+    'stilton',
+    'gorgonzola',
+    'roquefort',
+    'manchego',
+    'halloumi',
+    'paneer',
+    'emmental',
+    'asiago',
+    'cotija',
+    'queso',
+  ],
+};
+
 function getTermVariants(term: string): string[] {
   const baseTerms = new Set<string>([term]);
+  const synonyms = GENERIC_CATEGORY_SYNONYMS[term];
+  if (synonyms) {
+    for (const syn of synonyms) baseTerms.add(syn);
+  }
   const ascii = stripAccents(term);
   if (ascii !== term) baseTerms.add(ascii);
   // Handle chile / chili interchangeable spelling (e.g. ancho chile <-> ancho chili)
   for (const t of Array.from(baseTerms)) {
+    const tAscii = stripAccents(t);
+    if (tAscii !== t) baseTerms.add(tAscii);
     if (t.includes('chile')) baseTerms.add(t.replace(/chile/g, 'chili'));
     if (t.includes('chili')) baseTerms.add(t.replace(/chili/g, 'chile'));
   }
@@ -537,6 +604,31 @@ export function filterAndRankRecipes(
       continue;
     }
 
+    // Iron Chef mode: short-circuit early — EVERY user-specified ingredient MUST appear
+    if (opts.matchMode === 'iron_chef') {
+      let hasAllRequired = true;
+      for (let u = 0; u < onHandCompiled.compiled.length; u++) {
+        const term = onHandCompiled.compiled[u];
+        const inTags = recipe._tagsLower.some(
+          (tag) =>
+            term.regex.test(tag) ||
+            (tag.length >= 3 &&
+              term.raw.length > tag.length &&
+              new RegExp(`\\b${escapeRegExp(tag)}\\b`).test(term.raw)),
+        );
+        const inIngredients =
+          inTags ||
+          (recipe._ingredientsLower.length > 0
+            ? term.regex.test(recipe._ingredientsLower)
+            : term.regex.test(recipe._proseLower));
+        if (!inIngredients) {
+          hasAllRequired = false;
+          break;
+        }
+      }
+      if (!hasAllRequired) continue;
+    }
+
     let matchInfo: MatchInfo | null = null;
     const hasTags = recipe._tagsLower.length > 0;
     const useProseCheck = !hasTags || recipe._isProseOnly;
@@ -566,11 +658,15 @@ export function filterAndRankRecipes(
         }
       }
 
-      // Prose-style fallback: also check entered terms directly against ingredients + directions text
-      if (useProseCheck) {
+      // Prose-style fallback (or Iron Chef ingredient-line match): include entered terms matched in text
+      if (useProseCheck || opts.matchMode === 'iron_chef') {
+        const haystack =
+          recipe._ingredientsLower.length > 0
+            ? recipe._ingredientsLower
+            : recipe._proseLower;
         for (let u = 0; u < onHandCompiled.compiled.length; u++) {
           const term = onHandCompiled.compiled[u];
-          if (term.regex.test(recipe._proseLower)) {
+          if (term.regex.test(haystack)) {
             const alreadyMatched = matchedTerms.some(
               (m) => m === term.raw || term.regex.test(m),
             );
@@ -641,8 +737,24 @@ export function filterAndRankRecipes(
       };
     }
 
-    if (opts.matchMode === 'exact' && matchInfo.missingCount !== 0) continue;
-    if (
+    if (opts.matchMode === 'iron_chef') {
+      const reqCount = onHandCompiled.compiled.length;
+      if (matchInfo.missingCount === 0) {
+        matchInfo = {
+          ...matchInfo,
+          badgeText: 'Iron Chef · Exact',
+          badgeVariant: 'exact',
+        };
+      } else {
+        matchInfo = {
+          ...matchInfo,
+          badgeText: `All ${reqCount} used · +${matchInfo.missingCount} extra`,
+          badgeVariant: matchInfo.missingCount <= 3 ? 'close' : 'partial',
+        };
+      }
+    } else if (opts.matchMode === 'exact' && matchInfo.missingCount !== 0) {
+      continue;
+    } else if (
       opts.matchMode === 'missing_1_2' &&
       (matchInfo.missingCount < 1 || matchInfo.missingCount > 2)
     ) {
@@ -653,18 +765,35 @@ export function filterAndRankRecipes(
   }
 
   if (matchingActive) {
-    // Rank by match percentage desc, then matched count desc, then fewest missing asc
-    results.sort((a, b) => {
-      const ma = a.match!;
-      const mb = b.match!;
-      if (mb.matchPct !== ma.matchPct) return mb.matchPct - ma.matchPct;
-      if (mb.matchedCount !== ma.matchedCount) return mb.matchedCount - ma.matchedCount;
-      if (ma.missingCount !== mb.missingCount) return ma.missingCount - mb.missingCount;
-      if (mb.userMatchedCount !== ma.userMatchedCount) {
-        return mb.userMatchedCount - ma.userMatchedCount;
-      }
-      return a.recipe.title.localeCompare(b.recipe.title);
-    });
+    if (opts.matchMode === 'iron_chef') {
+      // Rank Iron Chef matches by fewest extra ingredients first, then match percentage desc
+      results.sort((a, b) => {
+        const ma = a.match!;
+        const mb = b.match!;
+        if (ma.missingCount !== mb.missingCount) {
+          return ma.missingCount - mb.missingCount;
+        }
+        if (mb.matchPct !== ma.matchPct) return mb.matchPct - ma.matchPct;
+        return a.recipe.title.localeCompare(b.recipe.title);
+      });
+    } else {
+      // Rank by match percentage desc, then matched count desc, then fewest missing asc
+      results.sort((a, b) => {
+        const ma = a.match!;
+        const mb = b.match!;
+        if (mb.matchPct !== ma.matchPct) return mb.matchPct - ma.matchPct;
+        if (mb.matchedCount !== ma.matchedCount) {
+          return mb.matchedCount - ma.matchedCount;
+        }
+        if (ma.missingCount !== mb.missingCount) {
+          return ma.missingCount - mb.missingCount;
+        }
+        if (mb.userMatchedCount !== ma.userMatchedCount) {
+          return mb.userMatchedCount - ma.userMatchedCount;
+        }
+        return a.recipe.title.localeCompare(b.recipe.title);
+      });
+    }
   }
 
   return results;

@@ -3,6 +3,7 @@ import {
   Bookmark,
   Check,
   CheckCircle2,
+  ChefHat,
   ChevronDown,
   ChevronUp,
   Download,
@@ -620,8 +621,8 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
           </div>
 
           {/* Match Mode Segmented Control */}
-          <div className="pt-1">
-            <div className="flex items-center justify-between mb-1.5">
+          <div className="pt-1 space-y-1.5">
+            <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-[#3D594A]">Match Mode</span>
               {onHandIngredients.length === 0 && (
                 <span className="text-[11px] text-[#6D8577]">
@@ -632,12 +633,13 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
             <div
               role="group"
               aria-label="Ingredient match mode"
-              className="grid grid-cols-3 gap-1 p-1 rounded-full bg-[#E5EEE8] border border-[#D4E2D9]"
+              className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-[#E5EEE8] border border-[#D4E2D9]"
             >
               {(
                 [
-                  { key: 'all', label: 'All' },
-                  { key: 'exact', label: 'Exact Match' },
+                  { key: 'all', label: 'Any Match' },
+                  { key: 'iron_chef', label: 'Iron Chef' },
+                  { key: 'exact', label: 'Exact Pantry' },
                   { key: 'missing_1_2', label: 'Missing 1–2' },
                 ] as const
               ).map((m) => {
@@ -647,17 +649,30 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
                     key={m.key}
                     type="button"
                     onClick={() => onMatchModeChange(m.key)}
-                    className={`min-h-[38px] px-2 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                    aria-pressed={active}
+                    className={`min-h-[38px] px-2.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                       active
                         ? 'bg-[#1D4B34] text-white shadow-2xs'
-                        : 'text-[#395546] hover:text-[#152B1F]'
+                        : 'text-[#395546] hover:text-[#152B1F] hover:bg-white/60'
                     }`}
                   >
+                    {m.key === 'iron_chef' && (
+                      <ChefHat className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    )}
                     {m.label}
                   </button>
                 );
               })}
             </div>
+            <p className="text-[11px] text-[#5B7466] leading-snug px-0.5">
+              {matchMode === 'iron_chef'
+                ? 'Must include every ingredient you specify — existing cookbook recipes only.'
+                : matchMode === 'exact'
+                  ? 'Every ingredient in the recipe is already in your kitchen & pantry.'
+                  : matchMode === 'missing_1_2'
+                    ? 'Recipes you can make with just 1–2 extra ingredients.'
+                    : 'Ranks recipes that use any of your selected ingredients.'}
+            </p>
           </div>
         </section>
 

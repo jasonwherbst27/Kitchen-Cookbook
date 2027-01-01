@@ -2,7 +2,7 @@ export type Era = 'modern_pdf' | 'vintage_gutenberg';
 
 export type EraFilter = 'all' | Era;
 
-export type MatchMode = 'all' | 'exact' | 'missing_1_2';
+export type MatchMode = 'all' | 'iron_chef' | 'exact' | 'missing_1_2';
 
 export type MobileTab = 'filters' | 'recipes' | 'cook';
 
@@ -107,6 +107,7 @@ export interface PreparedRecipe extends RawRecipe {
   _era: Era;
   _searchText: string;
   _tagsLower: string[];
+  _ingredientsLower: string;
   _proseLower: string;
   _isProseOnly: boolean;
   _directionsCharSplit: boolean;

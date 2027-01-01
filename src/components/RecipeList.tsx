@@ -9,7 +9,7 @@ import {
   StickyNote,
 } from 'lucide-react';
 import { PAGE_SIZE } from '../config';
-import { CookLogEntry, RankedRecipe } from '../types';
+import { CookLogEntry, MatchMode, RankedRecipe } from '../types';
 import { getRecipeIconStrip, resolveRecipeMethod } from '../utils/iconMapper';
 import { formatCookDate } from '../utils/storage';
 
@@ -27,6 +27,8 @@ interface RecipeListProps {
   recipeNotes: Record<string, string>;
   onSurpriseMe: () => void;
   matchingActive: boolean;
+  matchMode: MatchMode;
+  onHandIngredients: string[];
   hasActiveFilters: boolean;
   onResetFilters: () => void;
   listContainerRef?: React.RefObject<HTMLDivElement | null>;
@@ -46,6 +48,8 @@ export const RecipeList: React.FC<RecipeListProps> = ({
   recipeNotes,
   onSurpriseMe,
   matchingActive,
+  matchMode,
+  onHandIngredients,
   hasActiveFilters,
   onResetFilters,
   listContainerRef,
@@ -83,8 +87,10 @@ export const RecipeList: React.FC<RecipeListProps> = ({
             )}
           </p>
           {matchingActive && results.length > 0 && (
-            <span className="block text-[10.5px] font-bold text-[#1D4B34]">
-              Best match first
+            <span className="block text-[10.5px] font-bold text-[#1D4B34] truncate">
+              {matchMode === 'iron_chef'
+                ? `Iron Chef · Includes all ${onHandIngredients.length}`
+                : 'Best match first'}
             </span>
           )}
         </div>
@@ -110,11 +116,14 @@ export const RecipeList: React.FC<RecipeListProps> = ({
         {results.length === 0 ? (
           <div className="h-full min-h-[260px] flex flex-col items-center justify-center text-center px-6 py-10">
             <p className="font-display text-lg font-semibold text-[#152B1F] mb-1.5">
-              No recipes match these filters
+              {matchMode === 'iron_chef' && onHandIngredients.length > 0
+                ? 'No existing recipe combines all of those'
+                : 'No recipes match these filters'}
             </p>
             <p className="text-sm text-[#5B7466] max-w-xs mb-5 leading-relaxed">
-              Try removing an ingredient icon, switching to &ldquo;All&rdquo;
-              collections, or changing the match mode.
+              {matchMode === 'iron_chef' && onHandIngredients.length > 0
+                ? `No recipe in the cookbook contains every one of: ${onHandIngredients.join(', ')}. Try removing one ingredient or switching Match Mode.`
+                : 'Try removing an ingredient icon, switching to “All” collections, or changing the match mode.'}
             </p>
             {hasActiveFilters && (
               <button

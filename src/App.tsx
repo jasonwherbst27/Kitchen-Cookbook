@@ -1804,6 +1804,8 @@ export default function App() {
             recipeNotes={recipeNotes}
             onSurpriseMe={handleSurpriseMe}
             matchingActive={onHandIngredients.length > 0}
+            matchMode={matchMode}
+            onHandIngredients={onHandIngredients}
             hasActiveFilters={hasActiveFilters}
             onResetFilters={handleResetFilters}
             listContainerRef={listContainerRef}
