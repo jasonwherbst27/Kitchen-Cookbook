@@ -7,6 +7,7 @@ import {
 } from '../config';
 import {
   CookLogEntry,
+  CustomSpiceItem,
   MealPlanEntry,
   MealPlanState,
   MealTime,
@@ -210,6 +211,33 @@ export function saveOwnedSpices(spices: string[]): void {
   writeJson(STORAGE_KEYS.ownedSpices, spices);
 }
 
+function sanitizeCustomSpices(raw: unknown): CustomSpiceItem[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const clean: CustomSpiceItem[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const candidate = item as Partial<CustomSpiceItem>;
+    if (typeof candidate.name !== 'string') continue;
+    const cleaned = candidate.name.trim().toLowerCase().replace(/\s+/g, ' ');
+    if (!cleaned || seen.has(cleaned)) continue;
+    seen.add(cleaned);
+    clean.push({
+      name: cleaned,
+      kind: candidate.kind === 'pepper' ? 'pepper' : 'spice',
+    });
+  }
+  return clean;
+}
+
+export function loadCustomSpices(): CustomSpiceItem[] {
+  return sanitizeCustomSpices(readJson<unknown>(STORAGE_KEYS.customSpices, []));
+}
+
+export function saveCustomSpices(items: CustomSpiceItem[]): void {
+  writeJson(STORAGE_KEYS.customSpices, items);
+}
+
 export function loadOnHandIngredients(): string[] {
   const parsed = readJson<unknown>(STORAGE_KEYS.onHandIngredients, []);
   return Array.isArray(parsed)
@@ -360,6 +388,7 @@ export interface PersonalKitchenBackup {
   recipeNotes: Record<string, string>;
   enabledStaples: string[];
   ownedSpices: string[];
+  customSpices?: CustomSpiceItem[];
   userRecipes: RawRecipe[];
   shoppingList: ShoppingListItem[];
   mealPlan: MealPlanState;
@@ -436,6 +465,7 @@ export function parsePersonalBackup(raw: unknown): PersonalKitchenBackup {
     recipeNotes,
     enabledStaples,
     ownedSpices,
+    customSpices: sanitizeCustomSpices(obj.customSpices),
     userRecipes,
     shoppingList: sanitizeShoppingList(obj.shoppingList),
     mealPlan: sanitizeMealPlan(obj.mealPlan),

@@ -2,7 +2,7 @@ export type Era = 'modern_pdf' | 'vintage_gutenberg';
 
 export type EraFilter = 'all' | Era;
 
-export type MatchMode = 'all' | 'iron_chef' | 'exact' | 'missing_1_2';
+export type MatchMode = 'all' | 'require_all' | 'exact' | 'missing_1_2';
 
 export type MobileTab = 'filters' | 'recipes' | 'cook';
 
@@ -15,6 +15,13 @@ export type UnitSystem = 'original' | 'us' | 'metric';
 export type PlannerDay = 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat' | 'Sun';
 
 export type PlannerSlot = 'Breakfast' | 'Lunch' | 'Dinner';
+
+export type CustomSpiceKind = 'spice' | 'pepper';
+
+export interface CustomSpiceItem {
+  name: string;
+  kind: CustomSpiceKind;
+}
 
 export interface MealPlanEntry {
   recipeId: string;

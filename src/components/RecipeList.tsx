@@ -90,8 +90,8 @@ export const RecipeList: React.FC<RecipeListProps> = ({
           </p>
           {matchingActive && results.length > 0 && (
             <span className="block text-[10.5px] font-bold text-[#1D4B34] truncate">
-              {matchMode === 'iron_chef'
-                ? `Iron Chef · Includes all ${onHandIngredients.length}`
+              {matchMode === 'require_all'
+                ? `★ Require All · Includes all ${onHandIngredients.length}`
                 : requiredIngredients.length > 0
                   ? `★ Must include: ${requiredIngredients.join(', ')}`
                   : 'Best match first'}
@@ -120,14 +120,14 @@ export const RecipeList: React.FC<RecipeListProps> = ({
         {results.length === 0 ? (
           <div className="h-full min-h-[260px] flex flex-col items-center justify-center text-center px-6 py-10">
             <p className="font-display text-lg font-semibold text-[#152B1F] mb-1.5">
-              {matchMode === 'iron_chef' && onHandIngredients.length > 0
-                ? 'No existing recipe combines all of those'
+              {matchMode === 'require_all' && onHandIngredients.length > 0
+                ? 'No recipe includes all selected items'
                 : requiredIngredients.length > 0
                   ? 'No recipe includes all required items'
                   : 'No recipes match these filters'}
             </p>
             <p className="text-sm text-[#5B7466] max-w-xs mb-5 leading-relaxed">
-              {matchMode === 'iron_chef' && onHandIngredients.length > 0
+              {matchMode === 'require_all' && onHandIngredients.length > 0
                 ? `No recipe in the cookbook contains every one of: ${onHandIngredients.join(', ')}. Try removing one ingredient or switching Match Mode.`
                 : requiredIngredients.length > 0
                   ? `No recipe in the cookbook contains every required ingredient: ${requiredIngredients.join(', ')}. Long-press a required item to unrequire it.`

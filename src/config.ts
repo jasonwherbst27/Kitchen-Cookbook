@@ -233,6 +233,22 @@ export const ALL_SPICE_RACK_ITEMS: readonly string[] = SPICE_RACK_GROUPS.flatMap
   (g) => [...g.spices],
 );
 
+export const PEPPER_SPICE_GROUP_IDS: ReadonlySet<string> = new Set([
+  'heat',
+  'mexican_chiles',
+  'asian_chiles',
+]);
+
+export const PEPPER_SPICE_SET: ReadonlySet<string> = new Set(
+  SPICE_RACK_GROUPS.filter((g) => PEPPER_SPICE_GROUP_IDS.has(g.id)).flatMap(
+    (g) => [...g.spices],
+  ),
+);
+
+export function isPepperCatalogItem(name: string): boolean {
+  return PEPPER_SPICE_SET.has(name.trim().toLowerCase());
+}
+
 export const BASIC_SPICE_RACK_ITEMS: readonly string[] = [
   'basil',
   'bay leaf',
@@ -344,6 +360,7 @@ export const STORAGE_KEYS = {
   pantryEnabled: 'kitchen_cookbook_pantry_enabled_v1',
   enabledStaples: 'kitchen_cookbook_enabled_staples_v1',
   ownedSpices: 'kitchen_cookbook_owned_spices_v1',
+  customSpices: 'kitchen_cookbook_custom_spices_v1',
   onHandIngredients: 'kitchen_cookbook_on_hand_v1',
   requiredIngredients: 'kitchen_cookbook_required_ingredients_v1',
 } as const;

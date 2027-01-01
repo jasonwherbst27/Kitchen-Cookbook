@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import {
   Bookmark,
+  Camera,
   Check,
   CheckCircle2,
-  ChefHat,
   ChevronDown,
   ChevronUp,
   Download,
@@ -13,6 +13,7 @@ import {
   RotateCcw,
   Search,
   Star,
+  Trash2,
   Upload,
   X,
 } from 'lucide-react';
@@ -23,7 +24,14 @@ import {
   SPICE_RACK_GROUPS,
 } from '../config';
 import { useLongPressHandlers } from '../hooks/useLongPress';
-import { EraFilter, MatchMode, PersonalFilter, SourceInfo } from '../types';
+import {
+  CustomSpiceItem,
+  CustomSpiceKind,
+  EraFilter,
+  MatchMode,
+  PersonalFilter,
+  SourceInfo,
+} from '../types';
 import { VISUAL_PANTRY_TILES } from '../utils/iconMapper';
 import { PepperIcon, ServePlateIcon } from './KitchenIcons';
 
@@ -58,6 +66,10 @@ interface FilterSidebarProps {
   ownedSpices: string[];
   onToggleSpice: (spice: string) => void;
   onSetOwnedSpices: (spices: string[]) => void;
+  customSpices: CustomSpiceItem[];
+  onAddCustomSpice: (item: CustomSpiceItem) => void;
+  onRemoveCustomSpice: (name: string) => void;
+  onOpenSpiceScanner: () => void;
   categoryFilter: string;
   onCategoryFilterChange: (cat: string) => void;
   categoryOptions: CategoryOption[];
@@ -108,6 +120,10 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
   ownedSpices,
   onToggleSpice,
   onSetOwnedSpices,
+  customSpices,
+  onAddCustomSpice,
+  onRemoveCustomSpice,
+  onOpenSpiceScanner,
   categoryFilter,
   onCategoryFilterChange,
   categoryOptions,
@@ -131,6 +147,9 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
   const [staplesOpen, setStaplesOpen] = useState(false);
   const [spiceRackOpen, setSpiceRackOpen] = useState(false);
   const [spiceSearch, setSpiceSearch] = useState('');
+  const [customSpiceDraft, setCustomSpiceDraft] = useState('');
+  const [customSpiceKind, setCustomSpiceKind] =
+    useState<CustomSpiceKind>('spice');
   const [backupOpen, setBackupOpen] = useState(false);
 
   const { getHandlers: getLongPressHandlers, pressingKey } =
@@ -163,6 +182,32 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
       }),
     })).filter((g) => g.spices.length > 0);
   }, [spiceSearch]);
+
+  const filteredCustomSpices = useMemo(() => {
+    const q = spiceSearch.trim().toLowerCase();
+    if (!q) return customSpices;
+    const qFold = q.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    return customSpices.filter((item) => {
+      const lower = item.name.toLowerCase();
+      const fold = lower.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      return (
+        lower.includes(q) ||
+        fold.includes(qFold) ||
+        item.kind.includes(q) ||
+        'custom'.includes(q)
+      );
+    });
+  }, [customSpices, spiceSearch]);
+
+  const totalRackCatalogCount = ALL_SPICE_RACK_ITEMS.length + customSpices.length;
+
+  const handleCustomSpiceSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = customSpiceDraft.trim().toLowerCase().replace(/\s+/g, ' ');
+    if (!cleaned) return;
+    onAddCustomSpice({ name: cleaned, kind: customSpiceKind });
+    setCustomSpiceDraft('');
+  };
 
   const handleIngredientSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -487,36 +532,49 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
 
           {/* Extensive Collapsible Spice & Chile Rack (right next to kitchen ingredients, collapsed by default) */}
           <div className="rounded-2xl bg-white border border-[#DCE6DF] overflow-hidden">
-            <button
-              type="button"
-              onClick={() => setSpiceRackOpen((prev) => !prev)}
-              aria-expanded={spiceRackOpen}
-              className="w-full min-h-[48px] px-3 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-[#F5F9F6] transition-colors cursor-pointer"
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span className="w-7 h-7 rounded-xl bg-[#F6ECE8] text-[#9A421D] flex items-center justify-center shrink-0">
-                  <PepperIcon className="w-4.5 h-4.5" strokeWidth={1.35} />
-                </span>
-                <div className="min-w-0">
-                  <div className="text-xs font-bold text-[#152B1F] leading-tight">
-                    Spice &amp; Chile Rack
-                  </div>
-                  <div className="text-[10.5px] text-[#617A6C] truncate">
-                    Herbs, global spices, Mexican &amp; Asian chiles
+            <div className="flex items-center gap-1 pr-2">
+              <button
+                type="button"
+                onClick={() => setSpiceRackOpen((prev) => !prev)}
+                aria-expanded={spiceRackOpen}
+                className="flex-1 min-w-0 min-h-[50px] pl-3 pr-2 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-[#F5F9F6] transition-colors cursor-pointer"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="w-7 h-7 rounded-xl bg-[#F6ECE8] text-[#9A421D] flex items-center justify-center shrink-0">
+                    <PepperIcon className="w-4.5 h-4.5" strokeWidth={1.35} />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-[#152B1F] leading-tight">
+                      Spice &amp; Chile Rack
+                    </div>
+                    <div className="text-[10.5px] text-[#617A6C] truncate">
+                      Herbs, global spices, Mexican &amp; Asian chiles
+                    </div>
                   </div>
                 </div>
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <span className="text-xs font-bold text-[#1D4B34] tabular-nums">
-                  {ownedSpices.length}/{ALL_SPICE_RACK_ITEMS.length}
-                </span>
-                {spiceRackOpen ? (
-                  <ChevronUp className="w-4 h-4 text-[#5B7466]" />
-                ) : (
-                  <ChevronDown className="w-4 h-4 text-[#5B7466]" />
-                )}
-              </div>
-            </button>
+                <div className="flex items-center gap-1 shrink-0">
+                  <span className="text-xs font-bold text-[#1D4B34] tabular-nums">
+                    {ownedSpices.length}/{totalRackCatalogCount}
+                  </span>
+                  {spiceRackOpen ? (
+                    <ChevronUp className="w-4 h-4 text-[#5B7466]" />
+                  ) : (
+                    <ChevronDown className="w-4 h-4 text-[#5B7466]" />
+                  )}
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenSpiceScanner}
+                title="Scan spice cabinet or pepper photos"
+                aria-label="Scan spices and peppers from photos"
+                className="min-h-[36px] px-2.5 rounded-xl bg-[#EAF6EF] hover:bg-[#DCF3E5] border border-[#C3DFCE] text-[11px] font-bold text-[#1D4B34] inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+              >
+                <Camera className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Scan</span>
+              </button>
+            </div>
 
             {spiceRackOpen && (
               <div className="px-3 pb-3 pt-2.5 border-t border-[#E6EEE9] space-y-3">
@@ -533,7 +591,12 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
                     <span aria-hidden="true">·</span>
                     <button
                       type="button"
-                      onClick={() => onSetOwnedSpices([...ALL_SPICE_RACK_ITEMS])}
+                      onClick={() =>
+                        onSetOwnedSpices([
+                          ...ALL_SPICE_RACK_ITEMS,
+                          ...customSpices.map((c) => c.name),
+                        ])
+                      }
                       className="text-[#1D4B34] hover:underline font-semibold cursor-pointer"
                     >
                       All
@@ -575,8 +638,89 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
                   )}
                 </div>
 
-                <div className="max-h-[290px] overflow-y-auto cookbook-scroll pr-1 space-y-3">
-                  {filteredSpiceGroups.length === 0 ? (
+                <div className="max-h-[300px] overflow-y-auto cookbook-scroll pr-1 space-y-3">
+                  {/* My Custom Spices & Peppers (added via Photo Scan or manually) */}
+                  {filteredCustomSpices.length > 0 && (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-bold text-[#1D4B34]">
+                          My Custom Spices &amp; Peppers
+                        </span>
+                        <span className="text-[10px] text-[#758C7F] tabular-nums">
+                          {
+                            filteredCustomSpices.filter((c) =>
+                              ownedSpicesSet.has(c.name),
+                            ).length
+                          }
+                          /{filteredCustomSpices.length}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {filteredCustomSpices.map((custom) => {
+                          const checked = ownedSpicesSet.has(custom.name);
+                          return (
+                            <div
+                              key={custom.name}
+                              className={`min-h-[34px] rounded-xl flex items-center border transition-colors ${
+                                checked
+                                  ? custom.kind === 'pepper'
+                                    ? 'bg-[#FDF4F0] border-[#D98E6C] text-[#5B250F]'
+                                    : 'bg-[#EAF6EF] border-[#9ECBAE] text-[#173A28]'
+                                  : 'bg-[#F8FAF8] border-[#E2EAE4] text-[#5E7668]'
+                              }`}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => onToggleSpice(custom.name)}
+                                aria-pressed={checked}
+                                className="flex-1 min-w-0 pl-2 pr-1 py-1 text-left text-[11.5px] flex items-center gap-1.5 cursor-pointer"
+                              >
+                                <span
+                                  aria-hidden="true"
+                                  className={`w-3.5 h-3.5 rounded border flex items-center justify-center shrink-0 ${
+                                    checked
+                                      ? custom.kind === 'pepper'
+                                        ? 'bg-[#C25423] border-[#C25423] text-white'
+                                        : 'bg-[#1D4B34] border-[#1D4B34] text-white'
+                                      : 'border-[#B8CABE]'
+                                  }`}
+                                >
+                                  {checked && (
+                                    <Check className="w-2.5 h-2.5 stroke-[3]" />
+                                  )}
+                                </span>
+                                {custom.kind === 'pepper' && (
+                                  <Flame
+                                    className="w-3 h-3 text-[#C25423] shrink-0"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                                <span
+                                  className={`truncate capitalize ${
+                                    checked ? 'font-semibold' : ''
+                                  }`}
+                                >
+                                  {custom.name}
+                                </span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => onRemoveCustomSpice(custom.name)}
+                                aria-label={`Delete custom ${custom.kind} ${custom.name}`}
+                                title={`Remove ${custom.name} from custom rack`}
+                                className="w-6 h-7 flex items-center justify-center text-[#789082] hover:text-[#9A421D] shrink-0 cursor-pointer"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {filteredSpiceGroups.length === 0 &&
+                  filteredCustomSpices.length === 0 ? (
                     <p className="text-xs text-[#6B8275] py-3 text-center">
                       No spices or chiles match &ldquo;{spiceSearch}&rdquo;.
                     </p>
@@ -585,7 +729,8 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
                       <div key={group.id} className="space-y-1.5">
                         <div className="flex items-center justify-between">
                           <span className="text-[11px] font-bold text-[#3A5647] flex items-center gap-1">
-                            {(group.id === 'mexican_chiles' ||
+                            {(group.id === 'heat' ||
+                              group.id === 'mexican_chiles' ||
                               group.id === 'asian_chiles') && (
                               <Flame
                                 className="w-3 h-3 text-[#C25423]"
@@ -640,6 +785,51 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
                     ))
                   )}
                 </div>
+
+                {/* Inline Add Custom Spice or Pepper */}
+                <form
+                  onSubmit={handleCustomSpiceSubmit}
+                  className="pt-2 border-t border-[#E6EEE9] space-y-1.5"
+                >
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      value={customSpiceDraft}
+                      onChange={(e) => setCustomSpiceDraft(e.target.value)}
+                      placeholder="Add custom spice or pepper..."
+                      aria-label="Add custom spice or pepper to rack"
+                      autoComplete="off"
+                      className="flex-1 min-w-0 min-h-[34px] px-3 rounded-full bg-[#F6F9F6] border border-[#D4E2D9] text-xs text-[#152B1F] placeholder:text-[#789082] focus:border-[#1D4B34] focus:bg-white focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCustomSpiceKind((prev) =>
+                          prev === 'spice' ? 'pepper' : 'spice',
+                        )
+                      }
+                      title="Toggle between Spice and Pepper"
+                      className={`min-h-[34px] px-2.5 rounded-full border text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 cursor-pointer ${
+                        customSpiceKind === 'pepper'
+                          ? 'bg-[#FDF4F0] border-[#D98E6C] text-[#9A421D]'
+                          : 'bg-white border-[#CFE0D5] text-[#1D4B34]'
+                      }`}
+                    >
+                      {customSpiceKind === 'pepper' && (
+                        <Flame className="w-3 h-3 text-[#C25423]" aria-hidden="true" />
+                      )}
+                      {customSpiceKind === 'pepper' ? 'Pepper' : 'Spice'}
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={!customSpiceDraft.trim()}
+                      aria-label="Add custom item to rack"
+                      className="min-h-[34px] px-2.5 rounded-full bg-[#1D4B34] hover:bg-[#163A27] disabled:opacity-40 text-white text-xs font-semibold inline-flex items-center justify-center shrink-0 cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </form>
               </div>
             )}
           </div>
@@ -760,7 +950,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
               {(
                 [
                   { key: 'all', label: 'Any Match' },
-                  { key: 'iron_chef', label: 'Iron Chef' },
+                  { key: 'require_all', label: 'Require All' },
                   { key: 'exact', label: 'Exact Pantry' },
                   { key: 'missing_1_2', label: 'Missing 1–2' },
                 ] as const
@@ -778,8 +968,13 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
                         : 'text-[#395546] hover:text-[#152B1F] hover:bg-white/60'
                     }`}
                   >
-                    {m.key === 'iron_chef' && (
-                      <ChefHat className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    {m.key === 'require_all' && (
+                      <Star
+                        className={`w-3.5 h-3.5 shrink-0 ${
+                          active ? 'fill-[#F5D380] text-[#F5D380]' : 'text-[#C98A1A]'
+                        }`}
+                        aria-hidden="true"
+                      />
                     )}
                     {m.label}
                   </button>
@@ -787,8 +982,8 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
               })}
             </div>
             <p className="text-[11px] text-[#5B7466] leading-snug px-0.5">
-              {matchMode === 'iron_chef'
-                ? 'Must include every ingredient you specify — existing cookbook recipes only.'
+              {matchMode === 'require_all'
+                ? 'Every selected kitchen ingredient must appear in the recipe.'
                 : matchMode === 'exact'
                   ? 'Every ingredient in the recipe is already in your kitchen & pantry.'
                   : matchMode === 'missing_1_2'

@@ -9,6 +9,7 @@ import {
   Bookmark,
   BookOpen,
   CalendarDays,
+  Camera,
   Check,
   CheckCircle2,
   Heart,
@@ -23,6 +24,7 @@ import {
   X,
 } from 'lucide-react';
 import {
+  ALL_SPICE_RACK_ITEMS,
   APP_NAME,
   PAGE_SIZE,
   PLANNER_DAYS,
@@ -39,10 +41,12 @@ import { MultiTimerDock } from './components/MultiTimerDock';
 import { OfflineBanner, PWAInstallButton } from './components/PWAInstallButton';
 import { RecipeList } from './components/RecipeList';
 import { ShoppingListModal } from './components/ShoppingListModal';
+import { SpiceScannerModal } from './components/SpiceScannerModal';
 import { SAMPLE_COOKBOOK } from './data/sampleCookbook';
 import { useLongPressHandlers } from './hooks/useLongPress';
 import {
   CookLogEntry,
+  CustomSpiceItem,
   EraFilter,
   KitchenTimer,
   MatchMode,
@@ -76,6 +80,7 @@ import {
   getLocalTodayIso,
   loadCheckedMap,
   loadCookLogs,
+  loadCustomSpices,
   loadEnabledStaples,
   loadFavorites,
   loadMealPlan,
@@ -95,6 +100,7 @@ import {
   PersonalKitchenBackup,
   saveCheckedMap,
   saveCookLogs,
+  saveCustomSpices,
   saveEnabledStaples,
   saveFavorites,
   saveMealPlan,
@@ -111,6 +117,7 @@ import {
   saveUserRecipes,
   saveWantToCook,
 } from './utils/storage';
+import { foldSpiceText } from './utils/spiceScanner';
 import { playGentleChime } from './utils/timers';
 import { convertIngredientLine } from './utils/unitConverter';
 
@@ -182,6 +189,9 @@ export default function App() {
   const [ownedSpices, setOwnedSpices] = useState<string[]>(() =>
     loadOwnedSpices(),
   );
+  const [customSpices, setCustomSpices] = useState<CustomSpiceItem[]>(() =>
+    loadCustomSpices(),
+  );
   const [onHandIngredients, setOnHandIngredients] = useState<string[]>(() =>
     loadOnHandIngredients(),
   );
@@ -193,6 +203,7 @@ export default function App() {
   const [timers, setTimers] = useState<KitchenTimer[]>([]);
   const [shoppingListOpen, setShoppingListOpen] = useState(false);
   const [mealPlannerOpen, setMealPlannerOpen] = useState(false);
+  const [spiceScannerOpen, setSpiceScannerOpen] = useState(false);
   const [pendingRecipeToPlan, setPendingRecipeToPlan] =
     useState<PreparedRecipe | null>(null);
 
@@ -340,6 +351,10 @@ export default function App() {
   useEffect(() => {
     saveOwnedSpices(ownedSpices);
   }, [ownedSpices]);
+
+  useEffect(() => {
+    saveCustomSpices(customSpices);
+  }, [customSpices]);
 
   useEffect(() => {
     saveOnHandIngredients(onHandIngredients);
@@ -759,6 +774,7 @@ export default function App() {
       recipeNotes,
       enabledStaples,
       ownedSpices,
+      customSpices,
       userRecipes,
       shoppingList,
       mealPlan,
@@ -782,6 +798,7 @@ export default function App() {
     recipeNotes,
     enabledStaples,
     ownedSpices,
+    customSpices,
     userRecipes,
     shoppingList,
     mealPlan,
@@ -805,6 +822,7 @@ export default function App() {
           setRecipeNotes(parsed.recipeNotes);
           setEnabledStaples(parsed.enabledStaples);
           setOwnedSpices(parsed.ownedSpices);
+          setCustomSpices(parsed.customSpices ?? []);
           setUserRecipes(parsed.userRecipes);
           setShoppingList(parsed.shoppingList);
           setMealPlan(parsed.mealPlan);
@@ -921,6 +939,115 @@ export default function App() {
         ? prev.filter((s) => s !== spice)
         : [...prev, spice],
     );
+  }, []);
+
+  const builtInSpiceByFolded = useMemo(
+    () => new Map(ALL_SPICE_RACK_ITEMS.map((s) => [foldSpiceText(s), s])),
+    [],
+  );
+
+  const handleAddCustomSpice = useCallback(
+    (item: CustomSpiceItem) => {
+      const cleaned = item.name.trim().toLowerCase().replace(/\s+/g, ' ');
+      if (!cleaned) return;
+      const folded = foldSpiceText(cleaned);
+      const builtIn = builtInSpiceByFolded.get(folded);
+
+      if (builtIn) {
+        setOwnedSpices((prev) =>
+          prev.includes(builtIn) ? prev : [...prev, builtIn],
+        );
+        setStatusNotice(`Checked "${builtIn}" in your Spice & Chile Rack.`);
+        return;
+      }
+
+      setCustomSpices((prev) =>
+        prev.some((c) => foldSpiceText(c.name) === folded)
+          ? prev
+          : [...prev, { name: cleaned, kind: item.kind }].sort((a, b) =>
+              a.name.localeCompare(b.name),
+            ),
+      );
+      setOwnedSpices((prev) =>
+        prev.some((s) => foldSpiceText(s) === folded) ? prev : [...prev, cleaned],
+      );
+      setStatusNotice(`Added "${cleaned}" to your Spice & Chile Rack.`);
+    },
+    [builtInSpiceByFolded],
+  );
+
+  const handleRemoveCustomSpice = useCallback((name: string) => {
+    const target = foldSpiceText(name);
+    setCustomSpices((prev) =>
+      prev.filter((c) => foldSpiceText(c.name) !== target),
+    );
+    setOwnedSpices((prev) => prev.filter((s) => foldSpiceText(s) !== target));
+  }, []);
+
+  const handleApplyScannedSpices = useCallback(
+    (builtInSpices: string[], scannedCustom: CustomSpiceItem[]) => {
+      const existingOwnedLower = new Set(
+        ownedSpices.map((s) => foldSpiceText(s)),
+      );
+      let newlyAddedCount = 0;
+
+      const nextOwned = [...ownedSpices];
+      const nextCustom = [...customSpices];
+      const existingCustomFolded = new Set(
+        customSpices.map((c) => foldSpiceText(c.name)),
+      );
+
+      for (const spice of builtInSpices) {
+        const key = foldSpiceText(spice);
+        if (!existingOwnedLower.has(key)) {
+          existingOwnedLower.add(key);
+          nextOwned.push(spice);
+          newlyAddedCount++;
+        }
+      }
+
+      for (const custom of scannedCustom) {
+        const cleaned = custom.name.trim().toLowerCase().replace(/\s+/g, ' ');
+        if (!cleaned) continue;
+        const key = foldSpiceText(cleaned);
+        const builtIn = builtInSpiceByFolded.get(key);
+        if (builtIn) {
+          if (!existingOwnedLower.has(key)) {
+            existingOwnedLower.add(key);
+            nextOwned.push(builtIn);
+            newlyAddedCount++;
+          }
+          continue;
+        }
+        if (!existingCustomFolded.has(key)) {
+          existingCustomFolded.add(key);
+          nextCustom.push({ name: cleaned, kind: custom.kind });
+        }
+        if (!existingOwnedLower.has(key)) {
+          existingOwnedLower.add(key);
+          nextOwned.push(cleaned);
+          newlyAddedCount++;
+        }
+      }
+
+      nextCustom.sort((a, b) => a.name.localeCompare(b.name));
+      setCustomSpices(nextCustom);
+      setOwnedSpices(nextOwned);
+
+      if (newlyAddedCount > 0) {
+        setStatusNotice(
+          `Added ${newlyAddedCount} ${newlyAddedCount === 1 ? 'spice/pepper' : 'spices & peppers'} to your rack.`,
+        );
+      } else {
+        setStatusNotice('Your Spice & Chile Rack already included those items.');
+      }
+    },
+    [ownedSpices, customSpices, builtInSpiceByFolded],
+  );
+
+  const handleOpenSpiceScanner = useCallback(() => {
+    setTabletDrawerOpen(false);
+    setSpiceScannerOpen(true);
   }, []);
 
   const handleToggleFavorite = useCallback((recipeId: string) => {
@@ -1438,6 +1565,10 @@ export default function App() {
     ownedSpices,
     onToggleSpice: handleToggleSpice,
     onSetOwnedSpices: setOwnedSpices,
+    customSpices,
+    onAddCustomSpice: handleAddCustomSpice,
+    onRemoveCustomSpice: handleRemoveCustomSpice,
+    onOpenSpiceScanner: handleOpenSpiceScanner,
     categoryFilter,
     onCategoryFilterChange: setCategoryFilter,
     categoryOptions,
@@ -1662,6 +1793,15 @@ export default function App() {
                 Clear icons ({onHandIngredients.length})
               </button>
             )}
+            <button
+              type="button"
+              onClick={handleOpenSpiceScanner}
+              title="Scan spice cabinet or pepper photos"
+              className="min-h-[32px] px-2.5 rounded-full bg-white hover:bg-[#DCF3E5] border border-[#C6DACE] text-xs font-semibold text-[#1D4B34] inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+            >
+              <Camera className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Scan Spices</span>
+            </button>
             <button
               type="button"
               onClick={() =>
@@ -2118,6 +2258,15 @@ export default function App() {
         open={addRecipeOpen}
         onClose={() => setAddRecipeOpen(false)}
         onSaveRecipe={handleSaveUserRecipe}
+      />
+
+      {/* Photo-to-Spice-Rack & Peppers Scanner Modal */}
+      <SpiceScannerModal
+        open={spiceScannerOpen}
+        ownedSpices={ownedSpices}
+        customSpices={customSpices}
+        onClose={() => setSpiceScannerOpen(false)}
+        onApplyScannedSpices={handleApplyScannedSpices}
       />
     </div>
   );

@@ -637,16 +637,16 @@ export function filterAndRankRecipes(
       if (!hasAllRequired) continue;
     }
 
-    // Iron Chef mode: short-circuit early — EVERY user-specified ingredient MUST appear
-    if (opts.matchMode === 'iron_chef') {
-      let hasAllIronChef = true;
+    // Require All mode: short-circuit early — EVERY user-specified ingredient MUST appear
+    if (opts.matchMode === 'require_all') {
+      let hasAllSelected = true;
       for (let u = 0; u < onHandCompiled.compiled.length; u++) {
         if (!recipeContainsTerm(recipe, onHandCompiled.compiled[u])) {
-          hasAllIronChef = false;
+          hasAllSelected = false;
           break;
         }
       }
-      if (!hasAllIronChef) continue;
+      if (!hasAllSelected) continue;
     }
 
     let matchInfo: MatchInfo | null = null;
@@ -678,10 +678,10 @@ export function filterAndRankRecipes(
         }
       }
 
-      // Prose-style fallback (or Iron Chef / required ingredient-line match): include entered terms matched in text
+      // Prose-style fallback (or Require All / required ingredient-line match): include entered terms matched in text
       if (
         useProseCheck ||
-        opts.matchMode === 'iron_chef' ||
+        opts.matchMode === 'require_all' ||
         (requiredCompiled && requiredCompiled.compiled.length > 0)
       ) {
         const haystack =
@@ -761,12 +761,12 @@ export function filterAndRankRecipes(
       };
     }
 
-    if (opts.matchMode === 'iron_chef') {
+    if (opts.matchMode === 'require_all') {
       const reqCount = onHandCompiled.compiled.length;
       if (matchInfo.missingCount === 0) {
         matchInfo = {
           ...matchInfo,
-          badgeText: 'Iron Chef · Exact',
+          badgeText: 'All required · Exact',
           badgeVariant: 'exact',
         };
       } else {
@@ -789,8 +789,8 @@ export function filterAndRankRecipes(
   }
 
   if (matchingActive) {
-    if (opts.matchMode === 'iron_chef') {
-      // Rank Iron Chef matches by fewest extra ingredients first, then match percentage desc
+    if (opts.matchMode === 'require_all') {
+      // Rank Require All matches by fewest extra ingredients first, then match percentage desc
       results.sort((a, b) => {
         const ma = a.match!;
         const mb = b.match!;
