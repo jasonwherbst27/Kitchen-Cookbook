@@ -532,10 +532,26 @@ export interface FilterOptions {
   wantToCookSet: Set<string>;
   cookedSet: Set<string>;
   onHandIngredients: string[];
+  requiredIngredients?: string[];
   pantryEnabled: boolean;
   enabledStaples: string[];
   ownedSpices: string[];
   matchMode: MatchMode;
+}
+
+function recipeContainsTerm(recipe: PreparedRecipe, term: CompiledTerm): boolean {
+  const inTags = recipe._tagsLower.some(
+    (tag) =>
+      term.regex.test(tag) ||
+      (tag.length >= 3 &&
+        term.raw.length > tag.length &&
+        new RegExp(`\\b${escapeRegExp(tag)}\\b`).test(term.raw)),
+  );
+  if (inTags) return true;
+  if (recipe._ingredientsLower.length > 0) {
+    return term.regex.test(recipe._ingredientsLower);
+  }
+  return term.regex.test(recipe._proseLower);
 }
 
 export function filterAndRankRecipes(
@@ -548,10 +564,15 @@ export function filterAndRankRecipes(
     .split(/\s+/)
     .filter(Boolean);
 
-  const matchingActive = opts.onHandIngredients.length > 0;
-  const onHandCompiled = matchingActive
-    ? compileTerms(opts.onHandIngredients)
-    : null;
+  const requiredList = opts.requiredIngredients ?? [];
+  const combinedOnHand =
+    requiredList.length > 0
+      ? [...opts.onHandIngredients, ...requiredList]
+      : opts.onHandIngredients;
+  const matchingActive = combinedOnHand.length > 0;
+  const onHandCompiled = matchingActive ? compileTerms(combinedOnHand) : null;
+  const requiredCompiled =
+    requiredList.length > 0 ? compileTerms(requiredList) : null;
   const combinedPantry = [
     ...(opts.pantryEnabled ? opts.enabledStaples : []),
     ...opts.ownedSpices,
@@ -604,29 +625,28 @@ export function filterAndRankRecipes(
       continue;
     }
 
-    // Iron Chef mode: short-circuit early — EVERY user-specified ingredient MUST appear
-    if (opts.matchMode === 'iron_chef') {
+    // Enforce any individually required ingredients (long-pressed / starred items)
+    if (requiredCompiled && requiredCompiled.compiled.length > 0) {
       let hasAllRequired = true;
-      for (let u = 0; u < onHandCompiled.compiled.length; u++) {
-        const term = onHandCompiled.compiled[u];
-        const inTags = recipe._tagsLower.some(
-          (tag) =>
-            term.regex.test(tag) ||
-            (tag.length >= 3 &&
-              term.raw.length > tag.length &&
-              new RegExp(`\\b${escapeRegExp(tag)}\\b`).test(term.raw)),
-        );
-        const inIngredients =
-          inTags ||
-          (recipe._ingredientsLower.length > 0
-            ? term.regex.test(recipe._ingredientsLower)
-            : term.regex.test(recipe._proseLower));
-        if (!inIngredients) {
+      for (let r = 0; r < requiredCompiled.compiled.length; r++) {
+        if (!recipeContainsTerm(recipe, requiredCompiled.compiled[r])) {
           hasAllRequired = false;
           break;
         }
       }
       if (!hasAllRequired) continue;
+    }
+
+    // Iron Chef mode: short-circuit early — EVERY user-specified ingredient MUST appear
+    if (opts.matchMode === 'iron_chef') {
+      let hasAllIronChef = true;
+      for (let u = 0; u < onHandCompiled.compiled.length; u++) {
+        if (!recipeContainsTerm(recipe, onHandCompiled.compiled[u])) {
+          hasAllIronChef = false;
+          break;
+        }
+      }
+      if (!hasAllIronChef) continue;
     }
 
     let matchInfo: MatchInfo | null = null;
@@ -658,8 +678,12 @@ export function filterAndRankRecipes(
         }
       }
 
-      // Prose-style fallback (or Iron Chef ingredient-line match): include entered terms matched in text
-      if (useProseCheck || opts.matchMode === 'iron_chef') {
+      // Prose-style fallback (or Iron Chef / required ingredient-line match): include entered terms matched in text
+      if (
+        useProseCheck ||
+        opts.matchMode === 'iron_chef' ||
+        (requiredCompiled && requiredCompiled.compiled.length > 0)
+      ) {
         const haystack =
           recipe._ingredientsLower.length > 0
             ? recipe._ingredientsLower

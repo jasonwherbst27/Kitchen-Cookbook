@@ -29,6 +29,7 @@ interface RecipeListProps {
   matchingActive: boolean;
   matchMode: MatchMode;
   onHandIngredients: string[];
+  requiredIngredients: string[];
   hasActiveFilters: boolean;
   onResetFilters: () => void;
   listContainerRef?: React.RefObject<HTMLDivElement | null>;
@@ -50,6 +51,7 @@ export const RecipeList: React.FC<RecipeListProps> = ({
   matchingActive,
   matchMode,
   onHandIngredients,
+  requiredIngredients,
   hasActiveFilters,
   onResetFilters,
   listContainerRef,
@@ -90,7 +92,9 @@ export const RecipeList: React.FC<RecipeListProps> = ({
             <span className="block text-[10.5px] font-bold text-[#1D4B34] truncate">
               {matchMode === 'iron_chef'
                 ? `Iron Chef · Includes all ${onHandIngredients.length}`
-                : 'Best match first'}
+                : requiredIngredients.length > 0
+                  ? `★ Must include: ${requiredIngredients.join(', ')}`
+                  : 'Best match first'}
             </span>
           )}
         </div>
@@ -118,12 +122,16 @@ export const RecipeList: React.FC<RecipeListProps> = ({
             <p className="font-display text-lg font-semibold text-[#152B1F] mb-1.5">
               {matchMode === 'iron_chef' && onHandIngredients.length > 0
                 ? 'No existing recipe combines all of those'
-                : 'No recipes match these filters'}
+                : requiredIngredients.length > 0
+                  ? 'No recipe includes all required items'
+                  : 'No recipes match these filters'}
             </p>
             <p className="text-sm text-[#5B7466] max-w-xs mb-5 leading-relaxed">
               {matchMode === 'iron_chef' && onHandIngredients.length > 0
                 ? `No recipe in the cookbook contains every one of: ${onHandIngredients.join(', ')}. Try removing one ingredient or switching Match Mode.`
-                : 'Try removing an ingredient icon, switching to “All” collections, or changing the match mode.'}
+                : requiredIngredients.length > 0
+                  ? `No recipe in the cookbook contains every required ingredient: ${requiredIngredients.join(', ')}. Long-press a required item to unrequire it.`
+                  : 'Try removing an ingredient icon, switching to “All” collections, or changing the match mode.'}
             </p>
             {hasActiveFilters && (
               <button

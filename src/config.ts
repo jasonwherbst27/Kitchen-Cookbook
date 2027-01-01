@@ -345,4 +345,5 @@ export const STORAGE_KEYS = {
   enabledStaples: 'kitchen_cookbook_enabled_staples_v1',
   ownedSpices: 'kitchen_cookbook_owned_spices_v1',
   onHandIngredients: 'kitchen_cookbook_on_hand_v1',
+  requiredIngredients: 'kitchen_cookbook_required_ingredients_v1',
 } as const;

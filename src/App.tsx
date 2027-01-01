@@ -18,6 +18,7 @@ import {
   Search,
   ShoppingBasket,
   SlidersHorizontal,
+  Star,
   Upload,
   X,
 } from 'lucide-react';
@@ -39,6 +40,7 @@ import { OfflineBanner, PWAInstallButton } from './components/PWAInstallButton';
 import { RecipeList } from './components/RecipeList';
 import { ShoppingListModal } from './components/ShoppingListModal';
 import { SAMPLE_COOKBOOK } from './data/sampleCookbook';
+import { useLongPressHandlers } from './hooks/useLongPress';
 import {
   CookLogEntry,
   EraFilter,
@@ -83,6 +85,7 @@ import {
   loadPinnedRecipes,
   loadRecentRecipes,
   loadRecipeNotes,
+  loadRequiredIngredients,
   loadShoppingList,
   loadTextScale,
   loadUnitSystem,
@@ -101,6 +104,7 @@ import {
   savePinnedRecipes,
   saveRecentRecipes,
   saveRecipeNotes,
+  saveRequiredIngredients,
   saveShoppingList,
   saveTextScale,
   saveUnitSystem,
@@ -180,6 +184,9 @@ export default function App() {
   );
   const [onHandIngredients, setOnHandIngredients] = useState<string[]>(() =>
     loadOnHandIngredients(),
+  );
+  const [requiredIngredients, setRequiredIngredients] = useState<string[]>(() =>
+    loadRequiredIngredients(),
   );
 
   // Global multi-timer state & kitchen tool modals
@@ -339,6 +346,10 @@ export default function App() {
   }, [onHandIngredients]);
 
   useEffect(() => {
+    saveRequiredIngredients(requiredIngredients);
+  }, [requiredIngredients]);
+
+  useEffect(() => {
     saveUserRecipes(userRecipes);
   }, [userRecipes]);
 
@@ -447,6 +458,11 @@ export default function App() {
     () => new Set(onHandIngredients.map((i) => i.toLowerCase())),
     [onHandIngredients],
   );
+  const requiredLowerSet = useMemo(
+    () => new Set(requiredIngredients.map((i) => i.toLowerCase())),
+    [requiredIngredients],
+  );
+  const getRibbonLongPressHandlers = useLongPressHandlers();
 
   // Recipe map by ID for fast lookup
   const recipeById = useMemo(
@@ -559,6 +575,7 @@ export default function App() {
         wantToCookSet,
         cookedSet,
         onHandIngredients,
+        requiredIngredients,
         pantryEnabled,
         enabledStaples,
         ownedSpices,
@@ -576,6 +593,7 @@ export default function App() {
       wantToCookSet,
       cookedSet,
       onHandIngredients,
+      requiredIngredients,
       pantryEnabled,
       enabledStaples,
       ownedSpices,
@@ -598,6 +616,7 @@ export default function App() {
     sourceFilter,
     personalFilter,
     onHandIngredients,
+    requiredIngredients,
     pantryEnabled,
     enabledStaples,
     ownedSpices,
@@ -847,10 +866,29 @@ export default function App() {
     setOnHandIngredients((prev) =>
       prev.filter((item) => item.toLowerCase() !== lower),
     );
+    setRequiredIngredients((prev) =>
+      prev.filter((item) => item.toLowerCase() !== lower),
+    );
+  }, []);
+
+  const handleToggleRequiredIngredient = useCallback((term: string) => {
+    const cleaned = term.trim().toLowerCase();
+    if (!cleaned) return;
+    setRequiredIngredients((prev) =>
+      prev.some((item) => item.toLowerCase() === cleaned)
+        ? prev.filter((item) => item.toLowerCase() !== cleaned)
+        : [...prev, cleaned],
+    );
+    setOnHandIngredients((prev) =>
+      prev.some((item) => item.toLowerCase() === cleaned)
+        ? prev
+        : [...prev, cleaned],
+    );
   }, []);
 
   const handleClearIngredients = useCallback(() => {
     setOnHandIngredients([]);
+    setRequiredIngredients([]);
     setMatchMode('all');
   }, []);
 
@@ -1337,6 +1375,7 @@ export default function App() {
       sourceFilter ||
       personalFilter !== 'all' ||
       onHandIngredients.length > 0 ||
+      requiredIngredients.length > 0 ||
       matchMode !== 'all',
   );
 
@@ -1358,6 +1397,7 @@ export default function App() {
     setSourceFilter('');
     setPersonalFilter('all');
     setOnHandIngredients([]);
+    setRequiredIngredients([]);
     setMatchMode('all');
   }, []);
 
@@ -1368,8 +1408,10 @@ export default function App() {
     searchQuery,
     onSearchQueryChange: setSearchQuery,
     onHandIngredients,
+    requiredIngredients,
     onAddIngredient: handleAddIngredient,
     onRemoveIngredient: handleRemoveIngredient,
+    onToggleRequiredIngredient: handleToggleRequiredIngredient,
     onClearIngredients: handleClearIngredients,
     matchMode,
     onMatchModeChange: setMatchMode,
@@ -1581,6 +1623,21 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-1.5 text-xs">
+            {requiredIngredients.length > 0 ? (
+              <span
+                title={`Required in recipe: ${requiredIngredients.join(', ')}`}
+                className="inline-flex max-w-[220px] items-center gap-1 px-2 py-0.5 rounded-full bg-[#FEF3D6] border border-[#DFAA42] text-[11px] font-bold text-[#6F4204] whitespace-nowrap mr-1"
+              >
+                <Star className="w-3 h-3 shrink-0 fill-[#C98A1A] text-[#C98A1A]" aria-hidden="true" />
+                <span className="truncate">
+                  Must: {requiredIngredients.join(', ')}
+                </span>
+              </span>
+            ) : (
+              <span className="text-[11px] text-[#5B7466] whitespace-nowrap mr-1 hidden lg:inline">
+                Hold any icon to require it
+              </span>
+            )}
             {onHandIngredients.length > 0 && (
               <button
                 type="button"
@@ -1652,26 +1709,50 @@ export default function App() {
           </div>
         </div>
 
-        {/* Horizontal scrollable visual icon strip for tablet counter tapping */}
+        {/* Horizontal scrollable visual icon strip for tablet counter tapping (Hold to require) */}
         <div className="w-full min-w-0 flex items-center gap-2 overflow-x-auto cookbook-scroll pb-1">
           {VISUAL_PANTRY_TILES.map(({ term, label, tint, Icon }) => {
-            const selected = onHandLowerSet.has(term.toLowerCase());
+            const lower = term.toLowerCase();
+            const required = requiredLowerSet.has(lower);
+            const selected = required || onHandLowerSet.has(lower);
+            const pressHandlers = getRibbonLongPressHandlers(
+              `ribbon:${lower}`,
+              () =>
+                selected
+                  ? handleRemoveIngredient(term)
+                  : handleAddIngredient(term),
+              () => handleToggleRequiredIngredient(term),
+            );
+
             return (
               <button
                 key={term}
                 type="button"
-                onClick={() =>
-                  selected
-                    ? handleRemoveIngredient(term)
-                    : handleAddIngredient(term)
-                }
+                {...pressHandlers}
                 aria-pressed={selected}
-                className={`relative min-w-[68px] h-[64px] px-2 rounded-2xl border flex flex-col items-center justify-center gap-1 shrink-0 transition-all cursor-pointer ${
-                  selected
-                    ? 'bg-[#DCF3E5] border-[#1D4B34] text-[#143B28]'
-                    : `${tint} border-[#D8E4DC] text-[#223D2F] hover:border-[#9EB9AA]`
+                title={
+                  required
+                    ? `${label} (Required in recipe — hold to make optional, tap to remove)`
+                    : selected
+                      ? `${label} (On hand — hold to require in recipe)`
+                      : `${label} (Tap to add, hold to require in recipe)`
+                }
+                className={`relative min-w-[68px] h-[64px] px-2 rounded-2xl border flex flex-col items-center justify-center gap-1 shrink-0 transition-all cursor-pointer select-none touch-manipulation [-webkit-touch-callout:none] ${
+                  required
+                    ? 'bg-[#FEF3D6] border-[#D99B26] ring-1 ring-[#D99B26]/45 text-[#6F4204]'
+                    : selected
+                      ? 'bg-[#DCF3E5] border-[#1D4B34] text-[#143B28]'
+                      : `${tint} border-[#D8E4DC] text-[#223D2F] hover:border-[#9EB9AA]`
                 }`}
               >
+                {required && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-0.5 right-1.5 text-[8px] font-bold uppercase tracking-wider text-[#9A5B06] leading-none"
+                  >
+                    Must
+                  </span>
+                )}
                 <Icon className="w-5.5 h-5.5" strokeWidth={1.25} />
                 <span className="text-[10px] font-semibold leading-none">
                   {label}
@@ -1679,12 +1760,16 @@ export default function App() {
                 <span
                   aria-hidden="true"
                   className={`absolute -bottom-1 -right-1 w-4 h-4 rounded-full flex items-center justify-center border ${
-                    selected
-                      ? 'bg-[#1D4B34] border-[#1D4B34] text-white'
-                      : 'bg-white border-[#CBDAD0] text-[#1D4B34]'
+                    required
+                      ? 'bg-[#C98A1A] border-[#C98A1A] text-white'
+                      : selected
+                        ? 'bg-[#1D4B34] border-[#1D4B34] text-white'
+                        : 'bg-white border-[#CBDAD0] text-[#1D4B34]'
                   }`}
                 >
-                  {selected ? (
+                  {required ? (
+                    <Star className="w-2.5 h-2.5 fill-white" />
+                  ) : selected ? (
                     <Check className="w-2.5 h-2.5 stroke-[3]" />
                   ) : (
                     <Plus className="w-2.5 h-2.5 stroke-[2.5]" />
@@ -1803,9 +1888,12 @@ export default function App() {
             cookLogs={cookLogs}
             recipeNotes={recipeNotes}
             onSurpriseMe={handleSurpriseMe}
-            matchingActive={onHandIngredients.length > 0}
+            matchingActive={
+              onHandIngredients.length > 0 || requiredIngredients.length > 0
+            }
             matchMode={matchMode}
             onHandIngredients={onHandIngredients}
+            requiredIngredients={requiredIngredients}
             hasActiveFilters={hasActiveFilters}
             onResetFilters={handleResetFilters}
             listContainerRef={listContainerRef}

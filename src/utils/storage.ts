@@ -221,6 +221,17 @@ export function saveOnHandIngredients(items: string[]): void {
   writeJson(STORAGE_KEYS.onHandIngredients, items);
 }
 
+export function loadRequiredIngredients(): string[] {
+  const parsed = readJson<unknown>(STORAGE_KEYS.requiredIngredients, []);
+  return Array.isArray(parsed)
+    ? parsed.filter((item): item is string => typeof item === 'string')
+    : [];
+}
+
+export function saveRequiredIngredients(items: string[]): void {
+  writeJson(STORAGE_KEYS.requiredIngredients, items);
+}
+
 export function loadUserRecipes(): RawRecipe[] {
   const parsed = readJson<unknown>(STORAGE_KEYS.userRecipes, []);
   if (!Array.isArray(parsed)) return [];

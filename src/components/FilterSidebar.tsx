@@ -12,6 +12,7 @@ import {
   Plus,
   RotateCcw,
   Search,
+  Star,
   Upload,
   X,
 } from 'lucide-react';
@@ -21,6 +22,7 @@ import {
   DEFAULT_PANTRY_STAPLES,
   SPICE_RACK_GROUPS,
 } from '../config';
+import { useLongPressHandlers } from '../hooks/useLongPress';
 import { EraFilter, MatchMode, PersonalFilter, SourceInfo } from '../types';
 import { VISUAL_PANTRY_TILES } from '../utils/iconMapper';
 import { PepperIcon, ServePlateIcon } from './KitchenIcons';
@@ -41,8 +43,10 @@ interface FilterSidebarProps {
   searchQuery: string;
   onSearchQueryChange: (q: string) => void;
   onHandIngredients: string[];
+  requiredIngredients: string[];
   onAddIngredient: (term: string) => void;
   onRemoveIngredient: (term: string) => void;
+  onToggleRequiredIngredient: (term: string) => void;
   onClearIngredients: () => void;
   matchMode: MatchMode;
   onMatchModeChange: (mode: MatchMode) => void;
@@ -89,8 +93,10 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
   searchQuery,
   onSearchQueryChange,
   onHandIngredients,
+  requiredIngredients,
   onAddIngredient,
   onRemoveIngredient,
+  onToggleRequiredIngredient,
   onClearIngredients,
   matchMode,
   onMatchModeChange,
@@ -127,7 +133,11 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
   const [spiceSearch, setSpiceSearch] = useState('');
   const [backupOpen, setBackupOpen] = useState(false);
 
+  const getLongPressHandlers = useLongPressHandlers();
   const onHandLowerSet = new Set(onHandIngredients.map((i) => i.toLowerCase()));
+  const requiredLowerSet = new Set(
+    requiredIngredients.map((i) => i.toLowerCase()),
+  );
   const enabledStaplesSet = new Set(enabledStaples);
   const ownedSpicesSet = useMemo(() => new Set(ownedSpices), [ownedSpices]);
 
@@ -266,7 +276,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
                 What&apos;s in my kitchen?
               </h2>
               <p className="text-[11px] text-[#5B7466]">
-                Tap icons to match recipes — no typing needed
+                Tap what you have · Hold any item to require it
               </p>
             </div>
             {onHandIngredients.length > 0 && (
@@ -280,24 +290,48 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
             )}
           </div>
 
-          {/* Tappable Soft-Botanical Visual Icon Grid */}
+          {/* Tappable Soft-Botanical Visual Icon Grid (Tap = Have, Long-Press = Required) */}
           <div className="grid grid-cols-4 gap-2">
             {VISUAL_PANTRY_TILES.map(({ term, label, tint, Icon }) => {
-              const selected = onHandLowerSet.has(term.toLowerCase());
+              const lower = term.toLowerCase();
+              const required = requiredLowerSet.has(lower);
+              const selected = required || onHandLowerSet.has(lower);
+              const pressHandlers = getLongPressHandlers(
+                `tile:${lower}`,
+                () =>
+                  selected ? onRemoveIngredient(term) : onAddIngredient(term),
+                () => onToggleRequiredIngredient(term),
+              );
+
               return (
                 <button
                   key={term}
                   type="button"
-                  onClick={() =>
-                    selected ? onRemoveIngredient(term) : onAddIngredient(term)
-                  }
+                  {...pressHandlers}
                   aria-pressed={selected}
-                  className={`relative min-h-[76px] p-1.5 rounded-2xl border flex flex-col items-center justify-center gap-1 transition-all cursor-pointer ${
-                    selected
-                      ? 'bg-[#DCF3E5] border-[#1D4B34] text-[#143B28] shadow-xs'
-                      : `${tint} border-[#DCE6DF] text-[#223D2F] hover:border-[#9AB7A6]`
+                  title={
+                    required
+                      ? `${label} (Required in recipe — hold to make optional, tap to remove)`
+                      : selected
+                        ? `${label} (On hand — hold to require in recipe, tap to remove)`
+                        : `${label} (Tap to add, hold to require in recipe)`
+                  }
+                  className={`relative min-h-[76px] p-1.5 rounded-2xl border flex flex-col items-center justify-center gap-1 transition-all cursor-pointer select-none touch-manipulation [-webkit-touch-callout:none] ${
+                    required
+                      ? 'bg-[#FEF3D6] border-[#D99B26] ring-1 ring-[#D99B26]/45 text-[#6F4204] shadow-xs'
+                      : selected
+                        ? 'bg-[#DCF3E5] border-[#1D4B34] text-[#143B28] shadow-xs'
+                        : `${tint} border-[#DCE6DF] text-[#223D2F] hover:border-[#9AB7A6]`
                   }`}
                 >
+                  {required && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-1 right-1.5 text-[8.5px] font-bold uppercase tracking-wider text-[#9A5B06] leading-none"
+                    >
+                      Must
+                    </span>
+                  )}
                   <Icon className="w-6 h-6" strokeWidth={1.25} />
                   <span className="text-[10px] font-semibold leading-none truncate max-w-full px-0.5">
                     {label}
@@ -305,12 +339,16 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
                   <span
                     aria-hidden="true"
                     className={`absolute -bottom-1 -right-1 w-4.5 h-4.5 rounded-full flex items-center justify-center border ${
-                      selected
-                        ? 'bg-[#1D4B34] border-[#1D4B34] text-white'
-                        : 'bg-white border-[#CBDAD0] text-[#1D4B34]'
+                      required
+                        ? 'bg-[#C98A1A] border-[#C98A1A] text-white'
+                        : selected
+                          ? 'bg-[#1D4B34] border-[#1D4B34] text-white'
+                          : 'bg-white border-[#CBDAD0] text-[#1D4B34]'
                     }`}
                   >
-                    {selected ? (
+                    {required ? (
+                      <Star className="w-2.5 h-2.5 fill-white" />
+                    ) : selected ? (
                       <Check className="w-2.5 h-2.5 stroke-[3]" />
                     ) : (
                       <Plus className="w-2.5 h-2.5 stroke-[2.5]" />
@@ -320,6 +358,35 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
               );
             })}
           </div>
+
+          {/* Active Required Ingredients Strip */}
+          {requiredIngredients.length > 0 && (
+            <div className="rounded-xl px-2.5 py-2 bg-[#FEF6E2] border border-[#E5C175] space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#7D4C05]">
+                  <Star className="w-3 h-3 fill-[#C98A1A] text-[#C98A1A]" aria-hidden="true" />
+                  Required in recipe ({requiredIngredients.length})
+                </span>
+                <span className="text-[10px] text-[#8E621C]">
+                  Tap to make optional
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1">
+                {requiredIngredients.map((item) => (
+                  <button
+                    key={item}
+                    type="button"
+                    onClick={() => onToggleRequiredIngredient(item)}
+                    title={`Make ${item} optional (keep on hand)`}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-[#DFAA42] text-[11px] font-semibold text-[#6F4204] hover:bg-[#FDEBC1] transition-colors cursor-pointer capitalize"
+                  >
+                    <span>{item}</span>
+                    <X className="w-3 h-3 text-[#B37516]" aria-hidden="true" />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Optional text input for any ingredient beyond the 20 visual tiles */}
           <form onSubmit={handleIngredientSubmit} className="flex gap-2 pt-0.5">
@@ -341,25 +408,67 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
             </button>
           </form>
 
-          {/* Removable chips for custom typed ingredients */}
+          {/* Removable chips for custom typed ingredients (Hold or click star to require) */}
           {customOnHand.length > 0 && (
             <div
               className="flex flex-wrap gap-1.5"
               role="list"
               aria-label="Custom ingredients on hand"
             >
-              {customOnHand.map((item) => (
-                <button
-                  key={item}
-                  type="button"
-                  onClick={() => onRemoveIngredient(item)}
-                  title={`Remove ${item}`}
-                  className="min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#DCF3E5] border border-[#1D4B34]/45 text-[#143B28] hover:bg-[#CBEAD7] text-xs font-semibold transition-colors cursor-pointer"
-                >
-                  <span>{item}</span>
-                  <X className="w-3.5 h-3.5 text-[#1D4B34]" aria-hidden="true" />
-                </button>
-              ))}
+              {customOnHand.map((item) => {
+                const isReq = requiredLowerSet.has(item.toLowerCase());
+                const chipPress = getLongPressHandlers(
+                  `chip:${item.toLowerCase()}`,
+                  () => onToggleRequiredIngredient(item),
+                  () => onToggleRequiredIngredient(item),
+                );
+                return (
+                  <div
+                    key={item}
+                    role="listitem"
+                    className={`min-h-[34px] inline-flex items-center rounded-full border text-xs font-semibold transition-colors select-none touch-manipulation [-webkit-touch-callout:none] ${
+                      isReq
+                        ? 'bg-[#FEF3D6] border-[#D99B26] text-[#6F4204]'
+                        : 'bg-[#DCF3E5] border-[#1D4B34]/45 text-[#143B28]'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      {...chipPress}
+                      title={
+                        isReq
+                          ? `${item} is required — tap or hold to make optional`
+                          : `Tap or hold to require ${item} in recipe`
+                      }
+                      className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 cursor-pointer"
+                    >
+                      <Star
+                        className={`w-3.5 h-3.5 shrink-0 ${
+                          isReq
+                            ? 'fill-[#C98A1A] text-[#C98A1A]'
+                            : 'text-[#4B705D]'
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <span>{item}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onRemoveIngredient(item)}
+                      aria-label={`Remove ${item}`}
+                      title={`Remove ${item}`}
+                      className="flex h-7 w-7 items-center justify-center rounded-full hover:bg-black/5 pr-0.5 cursor-pointer"
+                    >
+                      <X
+                        className={`w-3.5 h-3.5 ${
+                          isReq ? 'text-[#9A5B06]' : 'text-[#1D4B34]'
+                        }`}
+                        aria-hidden="true"
+                      />
+                    </button>
+                  </div>
+                );
+              })}
             </div>
           )}
 
