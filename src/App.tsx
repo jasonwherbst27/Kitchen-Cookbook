@@ -13,6 +13,7 @@ import {
   Check,
   CheckCircle2,
   Heart,
+  HelpCircle,
   List,
   Loader2,
   Plus,
@@ -33,6 +34,7 @@ import {
   STORAGE_KEYS,
 } from './config';
 import { AddRecipeModal } from './components/AddRecipeModal';
+import { AppGuideModal } from './components/AppGuideModal';
 import { CookingTabItem, CookView } from './components/CookView';
 import { CategoryOption, FilterSidebar } from './components/FilterSidebar';
 import { SimmerPotIcon } from './components/KitchenIcons';
@@ -204,6 +206,7 @@ export default function App() {
   const [shoppingListOpen, setShoppingListOpen] = useState(false);
   const [mealPlannerOpen, setMealPlannerOpen] = useState(false);
   const [spiceScannerOpen, setSpiceScannerOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [pendingRecipeToPlan, setPendingRecipeToPlan] =
     useState<PreparedRecipe | null>(null);
 
@@ -1730,6 +1733,17 @@ export default function App() {
             <Upload className="w-3.5 h-3.5 text-[#1D4B34]" aria-hidden="true" />
             <span className="hidden xl:inline">Load JSON</span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => setGuideOpen(true)}
+            title="App Guide & Walkthrough"
+            aria-label="Open app guide and walkthrough"
+            className="min-w-[36px] min-h-[36px] lg:min-h-[38px] px-2 lg:px-3 py-1.5 rounded-full bg-white hover:bg-[#F3F8F5] border border-[#C9DBD0] text-xs font-semibold text-[#1D4B34] inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+          >
+            <HelpCircle className="w-3.5 h-3.5 text-[#1D4B34]" aria-hidden="true" />
+            <span className="hidden xl:inline">Guide</span>
+          </button>
         </div>
       </header>
 
@@ -2316,6 +2330,29 @@ export default function App() {
         customSpices={customSpices}
         onClose={() => setSpiceScannerOpen(false)}
         onApplyScannedSpices={handleApplyScannedSpices}
+      />
+
+      {/* Optional App Guide & Interactive Walkthrough Modal */}
+      <AppGuideModal
+        open={guideOpen}
+        recipeCount={cookbook.recipeCount}
+        sourceCount={cookbook.sources.length}
+        onClose={() => setGuideOpen(false)}
+        onJumpToKitchen={() => {
+          setMobileTab('filters');
+          if (window.innerWidth >= 768 && window.innerWidth < 1280) {
+            setTabletDrawerOpen(true);
+          }
+        }}
+        onJumpToSpiceScanner={handleOpenSpiceScanner}
+        onJumpToRecipes={() => setMobileTab('recipes')}
+        onJumpToCook={() => setMobileTab('cook')}
+        onJumpToMealPlan={() => {
+          setPendingRecipeToPlan(null);
+          setMealPlannerOpen(true);
+        }}
+        onJumpToShoppingList={() => setShoppingListOpen(true)}
+        onJumpToAddRecipe={() => setAddRecipeOpen(true)}
       />
     </div>
   );
