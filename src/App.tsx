@@ -462,7 +462,10 @@ export default function App() {
     () => new Set(requiredIngredients.map((i) => i.toLowerCase())),
     [requiredIngredients],
   );
-  const getRibbonLongPressHandlers = useLongPressHandlers();
+  const {
+    getHandlers: getRibbonLongPressHandlers,
+    pressingKey: ribbonPressingKey,
+  } = useLongPressHandlers();
 
   // Recipe map by ID for fast lookup
   const recipeById = useMemo(
@@ -871,20 +874,32 @@ export default function App() {
     );
   }, []);
 
-  const handleToggleRequiredIngredient = useCallback((term: string) => {
-    const cleaned = term.trim().toLowerCase();
-    if (!cleaned) return;
-    setRequiredIngredients((prev) =>
-      prev.some((item) => item.toLowerCase() === cleaned)
-        ? prev.filter((item) => item.toLowerCase() !== cleaned)
-        : [...prev, cleaned],
-    );
-    setOnHandIngredients((prev) =>
-      prev.some((item) => item.toLowerCase() === cleaned)
-        ? prev
-        : [...prev, cleaned],
-    );
-  }, []);
+  const handleToggleRequiredIngredient = useCallback(
+    (term: string) => {
+      const cleaned = term.trim().toLowerCase();
+      if (!cleaned) return;
+      const label = cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+      const alreadyRequired = requiredLowerSet.has(cleaned);
+      setRequiredIngredients((prev) =>
+        alreadyRequired
+          ? prev.filter((item) => item.toLowerCase() !== cleaned)
+          : prev.some((item) => item.toLowerCase() === cleaned)
+            ? prev
+            : [...prev, cleaned],
+      );
+      setOnHandIngredients((prev) =>
+        prev.some((item) => item.toLowerCase() === cleaned)
+          ? prev
+          : [...prev, cleaned],
+      );
+      setStatusNotice(
+        alreadyRequired
+          ? `${label} is now optional (still marked on hand).`
+          : `★ ${label} is now required in every recipe shown.`,
+      );
+    },
+    [requiredLowerSet],
+  );
 
   const handleClearIngredients = useCallback(() => {
     setOnHandIngredients([]);
@@ -1713,10 +1728,12 @@ export default function App() {
         <div className="w-full min-w-0 flex items-center gap-2 overflow-x-auto cookbook-scroll pb-1">
           {VISUAL_PANTRY_TILES.map(({ term, label, tint, Icon }) => {
             const lower = term.toLowerCase();
+            const ribbonKey = `ribbon:${lower}`;
+            const isHolding = ribbonPressingKey === ribbonKey;
             const required = requiredLowerSet.has(lower);
             const selected = required || onHandLowerSet.has(lower);
             const pressHandlers = getRibbonLongPressHandlers(
-              `ribbon:${lower}`,
+              ribbonKey,
               () =>
                 selected
                   ? handleRemoveIngredient(term)
@@ -1738,6 +1755,8 @@ export default function App() {
                       : `${label} (Tap to add, hold to require in recipe)`
                 }
                 className={`relative min-w-[68px] h-[64px] px-2 rounded-2xl border flex flex-col items-center justify-center gap-1 shrink-0 transition-all cursor-pointer select-none touch-manipulation [-webkit-touch-callout:none] ${
+                  isHolding ? 'scale-95 ring-2 ring-[#D99B26]' : ''
+                } ${
                   required
                     ? 'bg-[#FEF3D6] border-[#D99B26] ring-1 ring-[#D99B26]/45 text-[#6F4204]'
                     : selected
@@ -1745,6 +1764,14 @@ export default function App() {
                       : `${tint} border-[#D8E4DC] text-[#223D2F] hover:border-[#9EB9AA]`
                 }`}
               >
+                {isHolding && (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-1.5 bottom-1 h-1 rounded-full bg-[#D99B26]/25 overflow-hidden"
+                  >
+                    <span className="block h-full w-full bg-[#D99B26] animate-hold-fill" />
+                  </span>
+                )}
                 {required && (
                   <span
                     aria-hidden="true"

@@ -67,6 +67,20 @@
   background-clip: content-box;
 }
 
+@keyframes holdFill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.animate-hold-fill {
+  transform-origin: left center;
+  animation: holdFill 380ms linear forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -133,7 +133,8 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
   const [spiceSearch, setSpiceSearch] = useState('');
   const [backupOpen, setBackupOpen] = useState(false);
 
-  const getLongPressHandlers = useLongPressHandlers();
+  const { getHandlers: getLongPressHandlers, pressingKey } =
+    useLongPressHandlers();
   const onHandLowerSet = new Set(onHandIngredients.map((i) => i.toLowerCase()));
   const requiredLowerSet = new Set(
     requiredIngredients.map((i) => i.toLowerCase()),
@@ -294,10 +295,12 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
           <div className="grid grid-cols-4 gap-2">
             {VISUAL_PANTRY_TILES.map(({ term, label, tint, Icon }) => {
               const lower = term.toLowerCase();
+              const tileKey = `tile:${lower}`;
+              const isHolding = pressingKey === tileKey;
               const required = requiredLowerSet.has(lower);
               const selected = required || onHandLowerSet.has(lower);
               const pressHandlers = getLongPressHandlers(
-                `tile:${lower}`,
+                tileKey,
                 () =>
                   selected ? onRemoveIngredient(term) : onAddIngredient(term),
                 () => onToggleRequiredIngredient(term),
@@ -317,6 +320,8 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
                         : `${label} (Tap to add, hold to require in recipe)`
                   }
                   className={`relative min-h-[76px] p-1.5 rounded-2xl border flex flex-col items-center justify-center gap-1 transition-all cursor-pointer select-none touch-manipulation [-webkit-touch-callout:none] ${
+                    isHolding ? 'scale-95 ring-2 ring-[#D99B26]' : ''
+                  } ${
                     required
                       ? 'bg-[#FEF3D6] border-[#D99B26] ring-1 ring-[#D99B26]/45 text-[#6F4204] shadow-xs'
                       : selected
@@ -324,6 +329,14 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
                         : `${tint} border-[#DCE6DF] text-[#223D2F] hover:border-[#9AB7A6]`
                   }`}
                 >
+                  {isHolding && (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-1.5 bottom-1 h-1 rounded-full bg-[#D99B26]/25 overflow-hidden"
+                    >
+                      <span className="block h-full w-full bg-[#D99B26] animate-hold-fill" />
+                    </span>
+                  )}
                   {required && (
                     <span
                       aria-hidden="true"
