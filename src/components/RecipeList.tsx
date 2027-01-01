@@ -59,7 +59,7 @@ export const RecipeList: React.FC<RecipeListProps> = ({
   const nextBatchSize = Math.min(PAGE_SIZE, remaining);
 
   return (
-    <div className="flex flex-col h-full bg-[#F6F7F2] text-[#152B1F]">
+    <div className="flex flex-col h-full w-full min-h-0 min-w-0 overflow-hidden bg-[#F6F7F2] text-[#152B1F]">
       {/* List header with Surprise Me button */}
       <div className="px-4 py-2.5 border-b border-[#E1EAE4] bg-[#F8FAF7] flex items-center justify-between gap-2 shrink-0">
         <div className="min-w-0">
@@ -111,7 +111,7 @@ export const RecipeList: React.FC<RecipeListProps> = ({
       {/* Scrollable visual recipe cards */}
       <div
         ref={listContainerRef}
-        className="flex-1 overflow-y-auto cookbook-scroll p-3 space-y-2.5"
+        className="flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden cookbook-scroll p-3 space-y-2.5"
       >
         {results.length === 0 ? (
           <div className="h-full min-h-[260px] flex flex-col items-center justify-center text-center px-6 py-10">
@@ -168,7 +168,7 @@ export const RecipeList: React.FC<RecipeListProps> = ({
                   tabIndex={0}
                   role="button"
                   aria-current={isSelected ? 'true' : undefined}
-                  className={`group rounded-2xl p-3.5 border transition-all cursor-pointer select-none space-y-2.5 ${
+                  className={`group min-w-0 overflow-hidden rounded-2xl p-3.5 border transition-all cursor-pointer select-none space-y-2.5 ${
                     isSelected
                       ? 'bg-white border-[#1D4B34] shadow-sm'
                       : 'bg-white border-[#E0E9E3] hover:border-[#A8C1B2]'
@@ -211,7 +211,7 @@ export const RecipeList: React.FC<RecipeListProps> = ({
                         )}
                       </div>
 
-                      <h3 className="font-display text-[16px] font-semibold text-[#14291E] leading-snug mt-0.5">
+                      <h3 className="font-display text-[16px] font-semibold text-[#14291E] leading-snug mt-0.5 break-words">
                         {recipe.title}
                       </h3>
                     </div>

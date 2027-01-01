@@ -1401,7 +1401,7 @@ export default function App() {
   };
 
   return (
-    <div className="h-[100dvh] w-full flex flex-col overflow-hidden bg-[#F6F7F2] text-[#152B1F]">
+    <div className="fixed inset-0 w-full max-w-full flex flex-col overflow-hidden bg-[#F6F7F2] text-[#152B1F] print:static print:h-auto print:overflow-visible">
       {/* Hidden cookbook JSON file input */}
       <input
         ref={fileInputRef}
@@ -1423,30 +1423,30 @@ export default function App() {
       />
 
       {/* Top Header Bar (Farm-Fresh Soft Sage Wash) */}
-      <header className="h-13 lg:h-14 px-4 lg:px-5 border-b border-[#D5E3DA] bg-gradient-to-b from-[#D9EDE3] to-[#EAF4EE] flex items-center justify-between gap-4 shrink-0 print:hidden">
-        <div className="flex items-center gap-2.5 shrink-0">
+      <header className="h-13 lg:h-14 w-full min-w-0 px-3 sm:px-4 lg:px-5 border-b border-[#D5E3DA] bg-gradient-to-b from-[#D9EDE3] to-[#EAF4EE] flex items-center justify-between gap-2 lg:gap-4 shrink-0 overflow-hidden print:hidden">
+        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
           <div className="w-8 h-8 rounded-full bg-[#1D4B34] text-[#F5D380] flex items-center justify-center shrink-0">
             <SimmerPotIcon className="w-4.5 h-4.5" strokeWidth={1.5} />
           </div>
-          <span className="font-display text-lg lg:text-xl font-bold tracking-tight text-[#143624] whitespace-nowrap">
+          <span className="font-display text-base sm:text-lg lg:text-xl font-bold tracking-tight text-[#143624] whitespace-nowrap">
             {APP_NAME}
           </span>
         </div>
 
-        {/* Tablet inline quick search (md only, hidden on mobile & desktop where sidebar has search) */}
-        <div className="hidden md:flex lg:hidden items-center gap-2 flex-1 max-w-md">
-          <div className="relative flex-1">
+        {/* Tablet inline quick search (md-lg: 768px-1279px, hidden on mobile & wide desktop where sidebar is visible) */}
+        <div className="hidden md:flex xl:hidden items-center gap-2 flex-1 min-w-0 max-w-md">
+          <div className="relative flex-1 min-w-0">
             <Search
-              className="w-4 h-4 text-[#5F796A] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              className="w-4 h-4 text-[#5F796A] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
               aria-hidden="true"
             />
             <input
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search recipes, chiles, techniques..."
+              placeholder="Search recipes, ingredients..."
               aria-label="Search recipes"
-              className="w-full h-9 pl-9 pr-3 rounded-full bg-white border border-[#CFE0D5] text-xs text-[#152B1F] placeholder:text-[#789082] focus:border-[#1D4B34] focus:outline-none"
+              className="w-full min-w-0 h-9 pl-8.5 pr-3 rounded-full bg-white border border-[#CFE0D5] text-xs text-[#152B1F] placeholder:text-[#789082] focus:border-[#1D4B34] focus:outline-none"
             />
           </div>
           <button
@@ -1459,8 +1459,8 @@ export default function App() {
           </button>
         </div>
 
-        {/* Desktop collection stats */}
-        <div className="hidden lg:flex items-center gap-2 text-xs font-medium text-[#466454] min-w-0 truncate tabular-nums">
+        {/* Desktop collection stats (xl+) */}
+        <div className="hidden xl:flex items-center gap-2 text-xs font-medium text-[#466454] min-w-0 truncate tabular-nums">
           <span>
             {cookbook.recipeCount.toLocaleString()}{' '}
             {cookbook.recipeCount === 1 ? 'recipe' : 'recipes'}
@@ -1526,11 +1526,11 @@ export default function App() {
           <button
             type="button"
             onClick={() => setAddRecipeOpen(true)}
-            className="min-h-[36px] lg:min-h-[38px] px-3 lg:px-3.5 py-1.5 rounded-full bg-[#1D4B34] hover:bg-[#163A27] text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+            className="min-h-[36px] lg:min-h-[38px] px-2.5 lg:px-3.5 py-1.5 rounded-full bg-[#1D4B34] hover:bg-[#163A27] text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-            <span className="hidden sm:inline">Add Recipe</span>
-            <span className="sm:hidden">Add</span>
+            <span className="hidden lg:inline">Add Recipe</span>
+            <span className="lg:hidden">Add</span>
           </button>
 
           <button
@@ -1548,8 +1548,8 @@ export default function App() {
       {/* Quiet Offline Indicator Banner (only visible when browser is offline) */}
       <OfflineBanner />
 
-      {/* Tablet Kitchen-Counter Always-Visible Visual Pantry Ribbon (md only: 768px-1023px) */}
-      <div className="hidden md:flex lg:hidden flex-col gap-2 px-4 py-2.5 bg-[#EDF5F0] border-b border-[#D7E4DC] shrink-0 print:hidden">
+      {/* Tablet Kitchen-Counter Always-Visible Visual Pantry Ribbon (md-lg: 768px-1279px) */}
+      <div className="hidden md:flex xl:hidden w-full min-w-0 max-w-full overflow-hidden flex-col gap-2 px-4 py-2.5 bg-[#EDF5F0] border-b border-[#D7E4DC] shrink-0 print:hidden">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div className="inline-flex items-center gap-1 p-0.5 rounded-full bg-white border border-[#D4E2D9]">
             {(
@@ -1653,7 +1653,7 @@ export default function App() {
         </div>
 
         {/* Horizontal scrollable visual icon strip for tablet counter tapping */}
-        <div className="flex items-center gap-2 overflow-x-auto cookbook-scroll pb-1">
+        <div className="w-full min-w-0 flex items-center gap-2 overflow-x-auto cookbook-scroll pb-1">
           {VISUAL_PANTRY_TILES.map(({ term, label, tint, Icon }) => {
             const selected = onHandLowerSet.has(term.toLowerCase());
             return (
@@ -1768,13 +1768,13 @@ export default function App() {
         </div>
       )}
 
-      {/* Main Workspace: Mobile 1-pane tabs | Tablet 2-pane split | Desktop 3-pane workspace */}
-      <main className="flex-1 min-h-0 min-w-0 w-full flex md:grid md:grid-cols-[300px_minmax(0,1fr)] lg:grid-cols-[290px_320px_minmax(0,1fr)] xl:grid-cols-[320px_360px_minmax(0,1fr)] 2xl:grid-cols-[340px_390px_minmax(0,1fr)] overflow-hidden print:block">
-        {/* Column 1: Left Filter & Visual Kitchen Sidebar (Mobile 'filters' tab + Desktop lg+) */}
+      {/* Main Workspace: Mobile 1-pane tabs | Tablet (md-lg) 2-pane split | Desktop (xl+) 3-pane workspace */}
+      <main className="flex-1 min-h-0 min-w-0 w-full max-w-full flex md:grid md:grid-rows-[minmax(0,1fr)] md:grid-cols-[260px_minmax(0,1fr)] lg:grid-cols-[310px_minmax(0,1fr)] xl:grid-cols-[290px_330px_minmax(0,1fr)] 2xl:grid-cols-[320px_370px_minmax(0,1fr)] overflow-hidden print:block">
+        {/* Column 1: Left Filter & Visual Kitchen Sidebar (Mobile 'filters' tab + Desktop xl+) */}
         <aside
           aria-label="My kitchen and filters"
-          className={`w-full lg:w-auto h-full min-h-0 min-w-0 overflow-hidden border-r border-[#DCE6DF] print:hidden ${
-            mobileTab === 'filters' ? 'block md:hidden lg:block' : 'hidden lg:block'
+          className={`w-full xl:w-auto h-full min-h-0 min-w-0 max-w-full overflow-hidden border-r border-[#DCE6DF] print:hidden ${
+            mobileTab === 'filters' ? 'block md:hidden xl:block' : 'hidden xl:block'
           }`}
         >
           <FilterSidebar
@@ -1786,7 +1786,7 @@ export default function App() {
         {/* Column 2: Visual Paginated Recipe List (Mobile 'recipes' tab + Tablet + Desktop) */}
         <section
           aria-label="Matching recipes"
-          className={`w-full md:w-auto h-full min-h-0 min-w-0 overflow-hidden border-r border-[#DCE6DF] print:hidden ${
+          className={`w-full md:w-auto h-full min-h-0 min-w-0 max-w-full overflow-hidden border-r border-[#DCE6DF] print:hidden ${
             mobileTab === 'recipes' ? 'block' : 'hidden md:block'
           }`}
         >
@@ -1815,7 +1815,7 @@ export default function App() {
         {/* Column 3: Visual Cook View Reading Pane (Mobile 'cook' tab + Tablet + Desktop) */}
         <section
           aria-label="Cook view"
-          className={`w-full md:w-auto h-full min-h-0 min-w-0 overflow-hidden print:block print:h-auto ${
+          className={`w-full md:w-auto h-full min-h-0 min-w-0 max-w-full overflow-hidden print:block print:h-auto ${
             mobileTab === 'cook' ? 'block' : 'hidden md:block'
           }`}
         >
@@ -1877,7 +1877,7 @@ export default function App() {
           role="dialog"
           aria-modal="true"
           aria-label="Filters, spice rack, and pantry staples"
-          className="hidden md:flex lg:hidden fixed inset-0 z-50 bg-[#0F1E16]/45 backdrop-blur-xs print:hidden"
+          className="hidden md:flex xl:hidden fixed inset-0 z-50 bg-[#0F1E16]/45 backdrop-blur-xs print:hidden"
           onClick={() => setTabletDrawerOpen(false)}
         >
           <div

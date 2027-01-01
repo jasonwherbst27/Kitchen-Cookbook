@@ -360,7 +360,7 @@ export const CookView: React.FC<CookViewProps> = ({
   }
 
   return (
-    <div className="relative h-full w-full min-w-0 flex flex-col bg-white text-[#152B1F] @container">
+    <div className="relative h-full w-full min-h-0 min-w-0 max-w-full flex flex-col overflow-hidden bg-white text-[#152B1F] @container">
       {/* Recently Viewed & Pinned Active Cooking Tabs */}
       {recentTabs.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 border-b border-[#E3ECE6] bg-[#F5F8F5] px-4 py-2 shrink-0 print:hidden">
@@ -438,11 +438,11 @@ export const CookView: React.FC<CookViewProps> = ({
 
       <div
         ref={cookContainerRef}
-        className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden cookbook-scroll bg-white"
+        className="flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden cookbook-scroll bg-white"
       >
         {/* Soft Botanical Sage Hero Header */}
         <div className="bg-gradient-to-b from-[#E1F0E8] via-[#EEF6F1] to-white border-b border-[#E5EEE8]">
-          <div className="max-w-3xl mx-auto px-4 @[560px]:px-8 pt-5 pb-5 space-y-4">
+          <div className="w-full min-w-0 max-w-3xl mx-auto px-4 @[560px]:px-8 pt-5 pb-5 space-y-4">
             {/* Top metadata + Personal Status Actions (Heart, Want to Cook, Cooked) */}
             <div className="flex flex-wrap items-center justify-between gap-2.5">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
@@ -755,7 +755,7 @@ export const CookView: React.FC<CookViewProps> = ({
         </div>
 
         {/* Main Reading Content */}
-        <div className="max-w-3xl mx-auto px-4 @[560px]:px-8 py-6 space-y-6">
+        <div className="w-full min-w-0 max-w-3xl mx-auto px-4 @[560px]:px-8 py-6 space-y-6">
           {/* Clean Divider Metadata Strip (only real non-null fields + cooking technique) */}
           <div
             className={`grid gap-px bg-[#E2EBE5] rounded-2xl border border-[#DCE6DF] overflow-hidden ${
@@ -1348,7 +1348,7 @@ export const CookView: React.FC<CookViewProps> = ({
           )}
 
           {/* Quiet Source Attribution Footer */}
-          <footer className="pt-4 pb-8 border-t border-[#E6EEE9] text-xs text-[#6E8578] flex flex-wrap items-center justify-between gap-2">
+          <footer className="pt-4 pb-20 border-t border-[#E6EEE9] text-xs text-[#6E8578] flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <span>{recipe.source_title}</span>
               {recipe.source_file && (

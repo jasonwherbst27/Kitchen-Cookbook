@@ -167,8 +167,8 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
   };
 
   return (
-    <div className="flex flex-col h-full bg-[#F4F7F3] text-[#152B1F]">
-      <div className="flex-1 overflow-y-auto cookbook-scroll p-4 space-y-5">
+    <div className="flex flex-col h-full w-full min-h-0 min-w-0 overflow-hidden bg-[#F4F7F3] text-[#152B1F]">
+      <div className="flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden cookbook-scroll p-4 space-y-5">
         {/* Era Segmented Control */}
         <section aria-label="Collection era">
           <div className="flex items-center justify-between mb-2">
