@@ -1072,6 +1072,14 @@ export default function App() {
     setTimers((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
+  const handleRenameTimer = useCallback((id: string, label: string) => {
+    const trimmed = label.trim();
+    if (!trimmed) return;
+    setTimers((prev) =>
+      prev.map((t) => (t.id === id ? { ...t, label: trimmed } : t)),
+    );
+  }, []);
+
   // Shopping list handlers
   const handleAddManualShoppingItem = useCallback((text: string) => {
     const cleaned = text.trim();
@@ -1951,6 +1959,7 @@ export default function App() {
         onResetTimer={handleResetTimer}
         onAddMinute={handleAddMinuteToTimer}
         onRemoveTimer={handleRemoveTimer}
+        onRenameTimer={handleRenameTimer}
       />
 
       {/* Shopping List Slide-Over */}
