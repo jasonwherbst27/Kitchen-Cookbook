@@ -83,7 +83,7 @@ export const MultiTimerDock: React.FC<MultiTimerDockProps> = ({
   const activeCount = timers.length;
 
   return (
-    <div className="print:hidden fixed bottom-20 right-3 z-40 flex flex-col items-end gap-2 md:bottom-5 md:right-5">
+    <div className="print:hidden fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-3 z-40 flex flex-col items-end gap-2 md:bottom-5 md:right-5">
       {/* Quick Timer Creator Popover */}
       {showCreator && (
         <div className="w-72 rounded-2xl border border-[#D8E2DB] bg-[#FFFFFF] p-4 shadow-xl">

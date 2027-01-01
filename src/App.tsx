@@ -2159,51 +2159,100 @@ export default function App() {
         </div>
       )}
 
-      {/* Mobile Floating Botanical Pill Bottom Nav (< md, compact thumb-zone ergonomics) */}
+      {/* Mobile Bottom Tab Bar (< md, spacious stacked layout with safe-area breathing room) */}
       <nav
         aria-label="Mobile workspace navigation"
-        className="md:hidden px-3 py-2 bg-[#F6F7F2] border-t border-[#E1EAE4] shrink-0 print:hidden"
+        className="md:hidden bg-white/95 backdrop-blur-md border-t border-[#DCE6DF] px-3 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shrink-0 print:hidden"
       >
-        <div className="h-13 px-1.5 rounded-full bg-[#1D4B34] text-white grid grid-cols-3 gap-1 items-center shadow-sm">
+        <div className="grid grid-cols-3 gap-2 items-center max-w-md mx-auto">
           <button
             type="button"
             onClick={() => setMobileTab('filters')}
-            className={`h-10 rounded-full text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
-              mobileTab === 'filters'
-                ? 'bg-white text-[#1D4B34]'
-                : 'text-[#D3E6DB] hover:text-white'
-            }`}
+            aria-current={mobileTab === 'filters' ? 'page' : undefined}
+            className="min-h-[50px] py-1 rounded-2xl flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer select-none focus-visible:outline-2 focus-visible:outline-[#1D4B34]"
           >
-            <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>
-              Kitchen{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
+            <span
+              className={`relative w-14 h-7 rounded-full flex items-center justify-center transition-colors ${
+                mobileTab === 'filters'
+                  ? 'bg-[#DCF3E5] text-[#1D4B34]'
+                  : 'text-[#5A7466]'
+              }`}
+            >
+              <SlidersHorizontal className="w-[18px] h-[18px]" aria-hidden="true" />
+              {activeFilterCount > 0 && (
+                <span className="absolute -top-1 right-1 min-w-[16px] h-4 px-1 rounded-full bg-[#1D4B34] text-white text-[10px] font-bold leading-4 text-center tabular-nums">
+                  {activeFilterCount > 99 ? '99+' : activeFilterCount}
+                </span>
+              )}
+            </span>
+            <span
+              className={`text-[11px] leading-none whitespace-nowrap ${
+                mobileTab === 'filters'
+                  ? 'font-bold text-[#1D4B34]'
+                  : 'font-medium text-[#5A7466]'
+              }`}
+            >
+              Kitchen
             </span>
           </button>
 
           <button
             type="button"
             onClick={() => setMobileTab('recipes')}
-            className={`h-10 rounded-full text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
-              mobileTab === 'recipes'
-                ? 'bg-white text-[#1D4B34]'
-                : 'text-[#D3E6DB] hover:text-white'
-            }`}
+            aria-current={mobileTab === 'recipes' ? 'page' : undefined}
+            className="min-h-[50px] py-1 rounded-2xl flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer select-none focus-visible:outline-2 focus-visible:outline-[#1D4B34]"
           >
-            <List className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>Recipes ({filteredResults.length.toLocaleString()})</span>
+            <span
+              className={`relative w-14 h-7 rounded-full flex items-center justify-center transition-colors ${
+                mobileTab === 'recipes'
+                  ? 'bg-[#DCF3E5] text-[#1D4B34]'
+                  : 'text-[#5A7466]'
+              }`}
+            >
+              <List className="w-[18px] h-[18px]" aria-hidden="true" />
+              {hasActiveFilters && (
+                <span className="absolute -top-1 -right-0.5 min-w-[18px] h-4 px-1 rounded-full bg-[#1D4B34] text-white text-[10px] font-bold leading-4 text-center tabular-nums">
+                  {filteredResults.length >= 1000
+                    ? `${(filteredResults.length / 1000).toFixed(1)}k`
+                    : filteredResults.length}
+                </span>
+              )}
+            </span>
+            <span
+              className={`text-[11px] leading-none whitespace-nowrap ${
+                mobileTab === 'recipes'
+                  ? 'font-bold text-[#1D4B34]'
+                  : 'font-medium text-[#5A7466]'
+              }`}
+            >
+              Recipes
+            </span>
           </button>
 
           <button
             type="button"
             onClick={() => setMobileTab('cook')}
-            className={`h-10 rounded-full text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
-              mobileTab === 'cook'
-                ? 'bg-white text-[#1D4B34]'
-                : 'text-[#D3E6DB] hover:text-white'
-            }`}
+            aria-current={mobileTab === 'cook' ? 'page' : undefined}
+            className="min-h-[50px] py-1 rounded-2xl flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer select-none focus-visible:outline-2 focus-visible:outline-[#1D4B34]"
           >
-            <BookOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>Cook View</span>
+            <span
+              className={`w-14 h-7 rounded-full flex items-center justify-center transition-colors ${
+                mobileTab === 'cook'
+                  ? 'bg-[#DCF3E5] text-[#1D4B34]'
+                  : 'text-[#5A7466]'
+              }`}
+            >
+              <BookOpen className="w-[18px] h-[18px]" aria-hidden="true" />
+            </span>
+            <span
+              className={`text-[11px] leading-none whitespace-nowrap ${
+                mobileTab === 'cook'
+                  ? 'font-bold text-[#1D4B34]'
+                  : 'font-medium text-[#5A7466]'
+              }`}
+            >
+              Cook
+            </span>
           </button>
         </div>
       </nav>

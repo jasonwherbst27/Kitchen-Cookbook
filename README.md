@@ -2,7 +2,7 @@
 
 A fast, offline-friendly personal cookbook web app for searching, browsing, and ingredient-matching across **10,831 modern and vintage recipes**—designed for phones, tablets, and desktops on the kitchen counter.
 
-Built as a 100% client-side static app with zero accounts, zero servers, and all personal data stored privately on your device (`localStorage`) with one-click JSON backup and restore.
+Built as a fast, privacy-first PWA with zero accounts and all personal data stored privately on your device (`localStorage`) with one-click JSON backup and restore. Looking for a quick, shareable overview to send to someone? See **[FEATURES.md](./FEATURES.md)**.
 
 ---
 
@@ -10,8 +10,10 @@ Built as a 100% client-side static app with zero accounts, zero servers, and all
 
 ### Visual Ingredient Matching & Kitchen Pantry
 - **What's In My Kitchen**: Tap botanical ingredient tiles or type any custom ingredient to instantly rank recipes by what you already have on hand.
-- **Match Modes**: Filter by **All**, **Exact Match**, or **Missing 1–2** ingredients.
-- **Collapsible Spice & Chile Rack (129 items)**: Searchable rack covering everyday herbs, global spices, spice blends, **Mexican & Latin chiles** (fresh, dried, smoked, and pastes like guajillo, ancho, árbol, pasilla, morita, habanero), and **Asian hot peppers & aromatics** (Thai bird's eye, Sichuan peppercorn, gochugaru, gochujang, doubanjiang, togarashi, chili crisp, and more).
+- **Long-Press Required Ingredients**: Press and hold any ingredient tile or chip to mark it as required (★) so only recipes using it appear.
+- **Match Modes**: Filter by **Any Match**, **Require All**, **Exact Pantry**, or **Missing 1–2** ingredients.
+- **Collapsible Spice & Chile Rack + Custom Items**: Searchable rack covering everyday herbs, global spices, blends, **Mexican & Latin chiles**, **Asian hot peppers & pastes**, plus your own custom spices and peppers.
+- **Photo Spice & Pepper Scanner**: Snap or upload up to 8 photos of your spice cabinet or dried chiles to detect items, review them grouped into **Peppers & Chiles**, **Spices, Herbs & Blends**, and **Custom Spices & Peppers**, and add them to your rack. Uses server-side AI Vision when hosted with a backend and automatically falls back to on-device OCR (`tesseract.js`) on GitHub Pages or offline.
 - **Pantry Staples**: Toggle common staples (salt, pepper, oil, butter, flour, sugar, garlic, onion, etc.) assumed to be on hand, customizable item by item.
 
 ### Smart Browsing & Filtering
@@ -22,17 +24,18 @@ Built as a 100% client-side static app with zero accounts, zero servers, and all
 
 ### Hands-On Cook View
 - **Interactive Ingredient & Step Checklists**: Tap ingredients as you gather them and steps as you finish them, with progress counts and a quick Clear button.
-- **Serving Scaler**: Instantly scale ingredient quantities (`½×`, `1×`, `2×`, `3×`) with clean fraction formatting.
-- **Tap-to-Start Kitchen Timers**: Durations mentioned in recipe steps (e.g. `20 min`, `1 hour`) become one-tap countdown timers with pause/resume and a gentle completion chime.
+- **Serving Scaler & Unit Converter**: Instantly scale ingredient quantities (`½×`, `1×`, `2×`, `3×`) with clean fractions and convert between **Original**, **US**, and **Metric** units and temperatures.
+- **Step-by-Step Cook Mode & Pinned Tabs**: Focus on one step at a time in full-screen mode, and pin multiple recipes into quick-switch tabs while cooking a full meal.
+- **Simultaneous Multi-Timers**: Durations mentioned in recipe steps become one-tap countdown timers—plus custom named timers—in a floating dock that persists across recipe switches.
 - **Sous Vide Support**: Custom immersion circulator icon, **Water Bath** temperature indicator, and step labels tailored to water-bath cooking (**Heat Bath**, **Bag & Seal**, **Sous Vide**).
 - **Kitchen Comforts**: Keep Screen Awake (`Wake Lock` API), adjustable reading text size (`A` / `A+` / `A++`), and clean print layout.
 
-### Personal Tracking & Custom Recipes (Saved Locally)
+### Meal Planning, Shopping & Personal Tracking (Saved Locally)
+- **Weekly Meal Planner & Shopping List**: Schedule Breakfast, Lunch, and Dinner for the week and send missing ingredients straight to your grocery list (automatically excluding items already in your kitchen, pantry, and spice rack).
 - **Favorites**, **Want to Cook**, and **Cooked Log**: Track favorite dishes, bookmark future meals, and log the date and meal (**Breakfast**, **Brunch**, **Lunch**, **Afternoon Tea**, **Snack**, **Appetizer**, **Dinner**, **Dessert**, **Late Night**, or **Holiday / Gathering**).
 - **Collapsible My Notes & Cook Log**: Rolled up by default to keep recipes uncluttered; expand anytime to jot substitutions, spice tweaks, or cooking notes.
 - **Add Your Own Recipes**: Use **+ Add Recipe** in the top bar to save personal recipes directly on your device—searchable and filterable alongside the built-in collection.
-- **Backup / Restore**: Export all personal recipes, favorites, want-to-cook items, cook logs, notes, pantry staples, and spice rack selections to a single JSON file, and restore them on any device.
-- **Load Custom JSON**: Load any compatible cookbook `.json` file directly from your computer without rebuilding the app.
+- **Backup / Restore & Offline PWA**: Export all personal data (including custom spices, meal plan, and shopping list) to JSON, load custom cookbook `.json` files, or install the app to your home screen for offline use.
 
 ---
 
