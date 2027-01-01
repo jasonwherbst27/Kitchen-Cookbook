@@ -360,11 +360,11 @@ export const CookView: React.FC<CookViewProps> = ({
   }
 
   return (
-    <div className="relative h-full flex flex-col bg-white text-[#152B1F]">
+    <div className="relative h-full w-full min-w-0 flex flex-col bg-white text-[#152B1F] @container">
       {/* Recently Viewed & Pinned Active Cooking Tabs */}
       {recentTabs.length > 0 && (
-        <div className="flex items-center gap-1.5 overflow-x-auto cookbook-scroll border-b border-[#E3ECE6] bg-[#F5F8F5] px-4 py-2 shrink-0 print:hidden">
-          <span className="text-[11px] font-semibold text-[#5B7466] whitespace-nowrap mr-1">
+        <div className="flex flex-wrap items-center gap-1.5 border-b border-[#E3ECE6] bg-[#F5F8F5] px-4 py-2 shrink-0 print:hidden">
+          <span className="text-[11px] font-semibold text-[#5B7466] whitespace-nowrap mr-0.5">
             Cooking tabs:
           </span>
           {recentTabs.map((tab) => {
@@ -372,7 +372,7 @@ export const CookView: React.FC<CookViewProps> = ({
             return (
               <div
                 key={tab.id}
-                className={`inline-flex h-8 shrink-0 items-center rounded-full border pl-2.5 pr-1 text-xs transition-colors ${
+                className={`inline-flex h-8 max-w-full items-center rounded-full border pl-2.5 pr-1 text-xs transition-colors ${
                   isCurrent
                     ? 'border-[#1D4B34] bg-[#1D4B34] text-white'
                     : tab.pinned
@@ -383,7 +383,7 @@ export const CookView: React.FC<CookViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onSelectRecipe(tab.id)}
-                  className="max-w-[150px] truncate font-semibold cursor-pointer pr-1"
+                  className="max-w-[140px] truncate font-semibold cursor-pointer pr-1"
                   title={tab.title}
                 >
                   {tab.title}
@@ -398,7 +398,7 @@ export const CookView: React.FC<CookViewProps> = ({
                     tab.pinned ? `Unpin ${tab.title}` : `Pin ${tab.title} while cooking`
                   }
                   title={tab.pinned ? 'Pinned (click to unpin)' : 'Pin tab while cooking'}
-                  className={`flex h-6 w-6 items-center justify-center rounded-full transition-colors cursor-pointer ${
+                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition-colors cursor-pointer ${
                     isCurrent
                       ? tab.pinned
                         ? 'text-[#F5D380]'
@@ -421,7 +421,7 @@ export const CookView: React.FC<CookViewProps> = ({
                       onCloseRecentTab(tab.id);
                     }}
                     aria-label={`Close ${tab.title} tab`}
-                    className={`flex h-6 w-6 items-center justify-center rounded-full transition-colors cursor-pointer ${
+                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition-colors cursor-pointer ${
                       isCurrent
                         ? 'text-white/70 hover:bg-white/15 hover:text-white'
                         : 'text-[#7C9386] hover:bg-[#EDF4EF] hover:text-[#152B1F]'
@@ -438,11 +438,11 @@ export const CookView: React.FC<CookViewProps> = ({
 
       <div
         ref={cookContainerRef}
-        className="flex-1 overflow-y-auto cookbook-scroll bg-white"
+        className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden cookbook-scroll bg-white"
       >
         {/* Soft Botanical Sage Hero Header */}
         <div className="bg-gradient-to-b from-[#E1F0E8] via-[#EEF6F1] to-white border-b border-[#E5EEE8]">
-          <div className="max-w-3xl mx-auto px-5 sm:px-8 pt-5 pb-5 space-y-4">
+          <div className="max-w-3xl mx-auto px-4 @[560px]:px-8 pt-5 pb-5 space-y-4">
             {/* Top metadata + Personal Status Actions (Heart, Want to Cook, Cooked) */}
             <div className="flex flex-wrap items-center justify-between gap-2.5">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
@@ -665,7 +665,7 @@ export const CookView: React.FC<CookViewProps> = ({
 
             <div>
               <h1
-                className="font-display text-2xl sm:text-3xl font-bold text-[#14291E] leading-tight tracking-tight"
+                className="font-display text-2xl @[560px]:text-3xl font-bold text-[#14291E] leading-tight tracking-tight break-words"
                 style={{ textWrap: 'balance' }}
               >
                 {recipe.title}
@@ -755,7 +755,7 @@ export const CookView: React.FC<CookViewProps> = ({
         </div>
 
         {/* Main Reading Content */}
-        <div className="max-w-3xl mx-auto px-5 sm:px-8 py-6 space-y-6">
+        <div className="max-w-3xl mx-auto px-4 @[560px]:px-8 py-6 space-y-6">
           {/* Clean Divider Metadata Strip (only real non-null fields + cooking technique) */}
           <div
             className={`grid gap-px bg-[#E2EBE5] rounded-2xl border border-[#DCE6DF] overflow-hidden ${
@@ -764,14 +764,14 @@ export const CookView: React.FC<CookViewProps> = ({
                 : infoItems.length === 2
                   ? 'grid-cols-2'
                   : infoItems.length === 3
-                    ? 'grid-cols-3'
-                    : 'grid-cols-2 sm:grid-cols-4'
+                    ? 'grid-cols-1 @[420px]:grid-cols-3'
+                    : 'grid-cols-2 @[540px]:grid-cols-4'
             }`}
           >
             {infoItems.map((item) => (
               <div
                 key={item.label}
-                className="bg-[#FAFBF9] px-3.5 py-3 flex items-center gap-2.5"
+                className="min-w-0 bg-[#FAFBF9] px-3.5 py-3 flex items-center gap-2.5"
               >
                 {item.icon}
                 <div className="min-w-0">
@@ -1062,7 +1062,7 @@ export const CookView: React.FC<CookViewProps> = ({
                 Ingredients are listed inline in the directions below.
               </div>
             ) : (
-              <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <ul className="grid grid-cols-1 @[520px]:grid-cols-2 gap-2.5">
                 {recipe.ingredients.map((line, index) => {
                   const trimmedLine = line.trim();
                   const isSectionHeader =
@@ -1073,7 +1073,7 @@ export const CookView: React.FC<CookViewProps> = ({
                     return (
                       <li
                         key={index}
-                        className="sm:col-span-2 pt-2 first:pt-0 pb-1 text-xs font-bold text-[#1D4B34] border-b border-[#E3ECE6]"
+                        className="@[520px]:col-span-2 pt-2 first:pt-0 pb-1 text-xs font-bold text-[#1D4B34] border-b border-[#E3ECE6]"
                       >
                         {trimmedLine.slice(0, -1)}
                       </li>
@@ -1100,7 +1100,7 @@ export const CookView: React.FC<CookViewProps> = ({
                   );
 
                   return (
-                    <li key={index}>
+                    <li key={index} className="min-w-0">
                       <div
                         role="button"
                         tabIndex={0}
@@ -1128,7 +1128,7 @@ export const CookView: React.FC<CookViewProps> = ({
                           <Icon className="w-6 h-6" strokeWidth={1.25} />
                         </div>
 
-                        <div className="flex-1 min-w-0">
+                        <div className="flex-1 min-w-0 break-words">
                           {displayQty ? (
                             <div className={ingTextClass}>
                               <span
@@ -1292,7 +1292,7 @@ export const CookView: React.FC<CookViewProps> = ({
                           {index + 1}. {action.verb}
                         </div>
                         <span
-                          className={`block ${stepTextClass} ${
+                          className={`block break-words ${stepTextClass} ${
                             isChecked
                               ? 'line-through text-[#7A9284]'
                               : 'text-[#172B20]'

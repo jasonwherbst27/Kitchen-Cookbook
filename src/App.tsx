@@ -1460,7 +1460,7 @@ export default function App() {
         </div>
 
         {/* Desktop collection stats */}
-        <div className="hidden lg:flex items-center gap-2 text-xs font-medium text-[#466454] truncate tabular-nums">
+        <div className="hidden lg:flex items-center gap-2 text-xs font-medium text-[#466454] min-w-0 truncate tabular-nums">
           <span>
             {cookbook.recipeCount.toLocaleString()}{' '}
             {cookbook.recipeCount === 1 ? 'recipe' : 'recipes'}
@@ -1769,11 +1769,11 @@ export default function App() {
       )}
 
       {/* Main Workspace: Mobile 1-pane tabs | Tablet 2-pane split | Desktop 3-pane workspace */}
-      <main className="flex-1 min-h-0 flex md:grid md:grid-cols-[330px_1fr] lg:grid-cols-[340px_380px_1fr] xl:grid-cols-[360px_420px_1fr] print:block">
+      <main className="flex-1 min-h-0 min-w-0 w-full flex md:grid md:grid-cols-[300px_minmax(0,1fr)] lg:grid-cols-[290px_320px_minmax(0,1fr)] xl:grid-cols-[320px_360px_minmax(0,1fr)] 2xl:grid-cols-[340px_390px_minmax(0,1fr)] overflow-hidden print:block">
         {/* Column 1: Left Filter & Visual Kitchen Sidebar (Mobile 'filters' tab + Desktop lg+) */}
         <aside
           aria-label="My kitchen and filters"
-          className={`w-full lg:w-auto h-full min-h-0 border-r border-[#DCE6DF] print:hidden ${
+          className={`w-full lg:w-auto h-full min-h-0 min-w-0 overflow-hidden border-r border-[#DCE6DF] print:hidden ${
             mobileTab === 'filters' ? 'block md:hidden lg:block' : 'hidden lg:block'
           }`}
         >
@@ -1786,7 +1786,7 @@ export default function App() {
         {/* Column 2: Visual Paginated Recipe List (Mobile 'recipes' tab + Tablet + Desktop) */}
         <section
           aria-label="Matching recipes"
-          className={`w-full md:w-auto h-full min-h-0 border-r border-[#DCE6DF] print:hidden ${
+          className={`w-full md:w-auto h-full min-h-0 min-w-0 overflow-hidden border-r border-[#DCE6DF] print:hidden ${
             mobileTab === 'recipes' ? 'block' : 'hidden md:block'
           }`}
         >
@@ -1815,7 +1815,7 @@ export default function App() {
         {/* Column 3: Visual Cook View Reading Pane (Mobile 'cook' tab + Tablet + Desktop) */}
         <section
           aria-label="Cook view"
-          className={`w-full md:w-auto h-full min-h-0 print:block print:h-auto ${
+          className={`w-full md:w-auto h-full min-h-0 min-w-0 overflow-hidden print:block print:h-auto ${
             mobileTab === 'cook' ? 'block' : 'hidden md:block'
           }`}
         >
