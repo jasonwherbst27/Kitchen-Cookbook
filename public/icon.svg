@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#1D4B34" />
+  <rect x="28" y="28" width="456" height="456" rx="90" fill="none" stroke="#31684A" stroke-width="6" />
+  <!-- Steam wisps -->
+  <path d="M198 158 C190 132, 214 118, 206 94" fill="none" stroke="#F5D380" stroke-width="14" stroke-linecap="round" opacity="0.9" />
+  <path d="M256 148 C248 118, 272 104, 264 78" fill="none" stroke="#F5D380" stroke-width="14" stroke-linecap="round" />
+  <path d="M314 158 C306 132, 330 118, 322 94" fill="none" stroke="#F5D380" stroke-width="14" stroke-linecap="round" opacity="0.9" />
+  <!-- Lid knob -->
+  <circle cx="256" cy="186" r="16" fill="#F5D380" />
+  <!-- Lid -->
+  <path d="M148 222 C164 192, 348 192, 364 222 Z" fill="#F5D380" />
+  <!-- Pot rim -->
+  <rect x="130" y="228" width="252" height="22" rx="11" fill="#DCF3E5" />
+  <!-- Side handles -->
+  <path d="M132 268 L104 268 C94 268, 94 294, 104 294 L132 294" fill="none" stroke="#F5D380" stroke-width="16" stroke-linecap="round" />
+  <path d="M380 268 L408 268 C418 268, 418 294, 408 294 L380 294" fill="none" stroke="#F5D380" stroke-width="16" stroke-linecap="round" />
+  <!-- Pot body -->
+  <path d="M144 250 L368 250 L356 364 C353 392, 330 412, 302 412 L210 412 C182 412, 159 392, 156 364 Z" fill="#F5D380" />
+  <!-- Botanical leaf emblem on pot -->
+  <path d="M256 376 C224 352, 224 304, 256 284 C288 304, 288 352, 256 376 Z" fill="#1D4B34" />
+  <line x1="256" y1="296" x2="256" y2="372" stroke="#F5D380" stroke-width="7" stroke-linecap="round" />
+</svg>

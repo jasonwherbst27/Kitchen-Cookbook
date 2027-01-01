@@ -8,6 +8,7 @@ import React, {
 import {
   Bookmark,
   BookOpen,
+  CalendarDays,
   Check,
   CheckCircle2,
   Heart,
@@ -15,6 +16,7 @@ import {
   Loader2,
   Plus,
   Search,
+  ShoppingBasket,
   SlidersHorizontal,
   Upload,
   X,
@@ -22,44 +24,68 @@ import {
 import {
   APP_NAME,
   PAGE_SIZE,
+  PLANNER_DAYS,
+  PLANNER_SLOTS,
   SEARCH_DEBOUNCE_MS,
   STORAGE_KEYS,
 } from './config';
 import { AddRecipeModal } from './components/AddRecipeModal';
-import { CookView } from './components/CookView';
+import { CookingTabItem, CookView } from './components/CookView';
 import { CategoryOption, FilterSidebar } from './components/FilterSidebar';
 import { SimmerPotIcon } from './components/KitchenIcons';
+import { MealPlannerModal } from './components/MealPlannerModal';
+import { MultiTimerDock } from './components/MultiTimerDock';
+import { OfflineBanner, PWAInstallButton } from './components/PWAInstallButton';
 import { RecipeList } from './components/RecipeList';
+import { ShoppingListModal } from './components/ShoppingListModal';
 import { SAMPLE_COOKBOOK } from './data/sampleCookbook';
 import {
   CookLogEntry,
   EraFilter,
+  KitchenTimer,
   MatchMode,
+  MealPlanState,
   MealTime,
   MobileTab,
   PersonalFilter,
+  PlannerDay,
+  PlannerSlot,
+  PreparedRecipe,
   RawRecipe,
+  ShoppingListItem,
   SourceInfo,
   TextScale,
+  UnitSystem,
 } from './types';
 import {
   filterAndRankRecipes,
+  ingredientLineMatches,
   prepareCookbook,
   PreparedCookbook,
   validateCookbookPayload,
 } from './utils/cookbookEngine';
-import { VISUAL_PANTRY_TILES } from './utils/iconMapper';
 import {
+  extractIngredientQuantity,
+  scaleQuantityText,
+  VISUAL_PANTRY_TILES,
+} from './utils/iconMapper';
+import {
+  createEmptyMealPlan,
   getLocalTodayIso,
   loadCheckedMap,
   loadCookLogs,
   loadEnabledStaples,
   loadFavorites,
+  loadMealPlan,
   loadOnHandIngredients,
   loadOwnedSpices,
   loadPantryEnabled,
+  loadPinnedRecipes,
+  loadRecentRecipes,
   loadRecipeNotes,
+  loadShoppingList,
   loadTextScale,
+  loadUnitSystem,
   loadUserRecipes,
   loadWantToCook,
   parsePersonalBackup,
@@ -68,14 +94,21 @@ import {
   saveCookLogs,
   saveEnabledStaples,
   saveFavorites,
+  saveMealPlan,
   saveOnHandIngredients,
   saveOwnedSpices,
   savePantryEnabled,
+  savePinnedRecipes,
+  saveRecentRecipes,
   saveRecipeNotes,
+  saveShoppingList,
   saveTextScale,
+  saveUnitSystem,
   saveUserRecipes,
   saveWantToCook,
 } from './utils/storage';
+import { playGentleChime } from './utils/timers';
+import { convertIngredientLine } from './utils/unitConverter';
 
 export default function App() {
   // Loaded base cookbook state
@@ -117,6 +150,19 @@ export default function App() {
     loadRecipeNotes(),
   );
   const [textScale, setTextScale] = useState<TextScale>(() => loadTextScale());
+  const [unitSystem, setUnitSystem] = useState<UnitSystem>(() =>
+    loadUnitSystem(),
+  );
+  const [shoppingList, setShoppingList] = useState<ShoppingListItem[]>(() =>
+    loadShoppingList(),
+  );
+  const [mealPlan, setMealPlan] = useState<MealPlanState>(() => loadMealPlan());
+  const [recentRecipeIds, setRecentRecipeIds] = useState<string[]>(() =>
+    loadRecentRecipes(),
+  );
+  const [pinnedRecipeIds, setPinnedRecipeIds] = useState<string[]>(() =>
+    loadPinnedRecipes(),
+  );
   const [checkedIngredients, setCheckedIngredients] = useState<
     Record<string, number[]>
   >(() => loadCheckedMap(STORAGE_KEYS.checkedIngredients));
@@ -135,6 +181,13 @@ export default function App() {
   const [onHandIngredients, setOnHandIngredients] = useState<string[]>(() =>
     loadOnHandIngredients(),
   );
+
+  // Global multi-timer state & kitchen tool modals
+  const [timers, setTimers] = useState<KitchenTimer[]>([]);
+  const [shoppingListOpen, setShoppingListOpen] = useState(false);
+  const [mealPlannerOpen, setMealPlannerOpen] = useState(false);
+  const [pendingRecipeToPlan, setPendingRecipeToPlan] =
+    useState<PreparedRecipe | null>(null);
 
   // Active recipe, mobile tab, and tablet slide-over filters drawer
   const [selectedRecipeId, setSelectedRecipeId] = useState<string | null>(
@@ -165,7 +218,7 @@ export default function App() {
     let cancelled = false;
 
     async function tryFetchCookbook(url: string): Promise<PreparedCookbook> {
-      const res = await fetch(url, { cache: 'no-cache' });
+      const res = await fetch(url);
       if (!res.ok) {
         throw new Error(`HTTP ${res.status}`);
       }
@@ -288,6 +341,58 @@ export default function App() {
   useEffect(() => {
     saveUserRecipes(userRecipes);
   }, [userRecipes]);
+
+  useEffect(() => {
+    saveUnitSystem(unitSystem);
+  }, [unitSystem]);
+
+  useEffect(() => {
+    saveShoppingList(shoppingList);
+  }, [shoppingList]);
+
+  useEffect(() => {
+    saveMealPlan(mealPlan);
+  }, [mealPlan]);
+
+  useEffect(() => {
+    saveRecentRecipes(recentRecipeIds);
+  }, [recentRecipeIds]);
+
+  useEffect(() => {
+    savePinnedRecipes(pinnedRecipeIds);
+  }, [pinnedRecipeIds]);
+
+  // Global simultaneous kitchen timers tick
+  const hasRunningTimers = useMemo(
+    () => timers.some((t) => t.running && !t.finished),
+    [timers],
+  );
+
+  useEffect(() => {
+    if (!hasRunningTimers) return;
+    const id = window.setInterval(() => {
+      let chimeNeeded = false;
+      setTimers((prev) =>
+        prev.map((timer) => {
+          if (!timer.running || timer.finished) return timer;
+          if (timer.remainingSeconds <= 1) {
+            chimeNeeded = true;
+            return {
+              ...timer,
+              remainingSeconds: 0,
+              running: false,
+              finished: true,
+            };
+          }
+          return { ...timer, remainingSeconds: timer.remainingSeconds - 1 };
+        }),
+      );
+      if (chimeNeeded) {
+        playGentleChime();
+      }
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [hasRunningTimers]);
 
   const userRecipeIds = useMemo(
     () => new Set(userRecipes.map((r) => r.id)),
@@ -514,6 +619,62 @@ export default function App() {
   const activeRecipe = activeRanked?.recipe ?? null;
   const activeMatch = activeRanked?.match ?? null;
 
+  // Record recently viewed recipe for quick cooking tabs
+  useEffect(() => {
+    if (!activeRecipe?.id) return;
+    setRecentRecipeIds((prev) => {
+      const next = [
+        activeRecipe.id,
+        ...prev.filter((id) => id !== activeRecipe.id),
+      ].slice(0, 6);
+      if (
+        next.length === prev.length &&
+        next.every((val, idx) => val === prev[idx])
+      ) {
+        return prev;
+      }
+      return next;
+    });
+  }, [activeRecipe?.id]);
+
+  const recentTabs: CookingTabItem[] = useMemo(() => {
+    const pinnedSet = new Set(pinnedRecipeIds);
+    const orderedIds: string[] = [];
+    for (const id of pinnedRecipeIds) {
+      if (recipeById.has(id) && !orderedIds.includes(id)) {
+        orderedIds.push(id);
+      }
+    }
+    for (const id of recentRecipeIds) {
+      if (recipeById.has(id) && !orderedIds.includes(id)) {
+        orderedIds.push(id);
+      }
+    }
+    if (activeRecipe && !orderedIds.includes(activeRecipe.id)) {
+      orderedIds.unshift(activeRecipe.id);
+    }
+    return orderedIds.slice(0, 6).map((id) => ({
+      id,
+      title: recipeById.get(id)?.title ?? 'Recipe',
+      pinned: pinnedSet.has(id),
+    }));
+  }, [pinnedRecipeIds, recentRecipeIds, recipeById, activeRecipe]);
+
+  const uncheckedShoppingCount = useMemo(
+    () => shoppingList.filter((item) => !item.checked).length,
+    [shoppingList],
+  );
+
+  const plannedMealCount = useMemo(() => {
+    let count = 0;
+    for (const day of PLANNER_DAYS) {
+      for (const slot of PLANNER_SLOTS) {
+        if (mealPlan[day]?.[slot]) count += 1;
+      }
+    }
+    return count;
+  }, [mealPlan]);
+
   const handleFileChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
       const file = e.target.files?.[0];
@@ -577,6 +738,8 @@ export default function App() {
       enabledStaples,
       ownedSpices,
       userRecipes,
+      shoppingList,
+      mealPlan,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], {
       type: 'application/json',
@@ -598,6 +761,8 @@ export default function App() {
     enabledStaples,
     ownedSpices,
     userRecipes,
+    shoppingList,
+    mealPlan,
   ]);
 
   const handleBackupFileChange = useCallback(
@@ -619,9 +784,11 @@ export default function App() {
           setEnabledStaples(parsed.enabledStaples);
           setOwnedSpices(parsed.ownedSpices);
           setUserRecipes(parsed.userRecipes);
+          setShoppingList(parsed.shoppingList);
+          setMealPlan(parsed.mealPlan);
           setLoadError(null);
           setStatusNotice(
-            'Personal recipes, notes, cook log, lists, and spice rack restored.',
+            'Personal recipes, notes, cook log, meal plan, shopping list, and spice rack restored.',
           );
         } catch (err) {
           setLoadError(
@@ -825,6 +992,316 @@ export default function App() {
     });
   }, []);
 
+  const handleSetStepChecked = useCallback(
+    (recipeId: string, index: number, checked: boolean) => {
+      setCheckedSteps((prev) => {
+        const current = prev[recipeId] ?? [];
+        const has = current.includes(index);
+        if (checked && has) return prev;
+        if (!checked && !has) return prev;
+        const next = checked
+          ? [...current, index]
+          : current.filter((i) => i !== index);
+        if (next.length === 0) {
+          const copy = { ...prev };
+          delete copy[recipeId];
+          return copy;
+        }
+        return { ...prev, [recipeId]: next };
+      });
+    },
+    [],
+  );
+
+  // Multi-timer controls
+  const handleStartTimer = useCallback(
+    (label: string, seconds: number, recipeTitle?: string) => {
+      const safeSec = Math.max(10, Math.round(seconds));
+      const newTimer: KitchenTimer = {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        label,
+        recipeTitle,
+        totalSeconds: safeSec,
+        remainingSeconds: safeSec,
+        running: true,
+        finished: false,
+      };
+      setTimers((prev) => [...prev, newTimer]);
+    },
+    [],
+  );
+
+  const handleToggleTimer = useCallback((id: string) => {
+    setTimers((prev) =>
+      prev.map((t) => (t.id === id ? { ...t, running: !t.running } : t)),
+    );
+  }, []);
+
+  const handleResetTimer = useCallback((id: string) => {
+    setTimers((prev) =>
+      prev.map((t) =>
+        t.id === id
+          ? {
+              ...t,
+              remainingSeconds: t.totalSeconds,
+              running: true,
+              finished: false,
+            }
+          : t,
+      ),
+    );
+  }, []);
+
+  const handleAddMinuteToTimer = useCallback((id: string) => {
+    setTimers((prev) =>
+      prev.map((t) =>
+        t.id === id
+          ? {
+              ...t,
+              remainingSeconds: t.remainingSeconds + 60,
+              totalSeconds: Math.max(t.totalSeconds, t.remainingSeconds + 60),
+              running: true,
+              finished: false,
+            }
+          : t,
+      ),
+    );
+  }, []);
+
+  const handleRemoveTimer = useCallback((id: string) => {
+    setTimers((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  // Shopping list handlers
+  const handleAddManualShoppingItem = useCallback((text: string) => {
+    const cleaned = text.trim();
+    if (!cleaned) return;
+    setShoppingList((prev) => [
+      {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        text: cleaned,
+        checked: false,
+      },
+      ...prev,
+    ]);
+  }, []);
+
+  const handleAddIngredientToShoppingList = useCallback(
+    (text: string, recipe: PreparedRecipe) => {
+      const cleaned = text.trim();
+      if (!cleaned) return;
+      setShoppingList((prev) => {
+        const dup = prev.some(
+          (item) =>
+            !item.checked &&
+            item.text.toLowerCase() === cleaned.toLowerCase() &&
+            item.recipeId === recipe.id,
+        );
+        if (dup) return prev;
+        return [
+          {
+            id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            text: cleaned,
+            checked: false,
+            recipeTitle: recipe.title,
+            recipeId: recipe.id,
+          },
+          ...prev,
+        ];
+      });
+      setStatusNotice(`Added "${cleaned}" to your Shopping List.`);
+    },
+    [],
+  );
+
+  const addMissingRecipesToShoppingList = useCallback(
+    (recipes: PreparedRecipe[], scale = 1) => {
+      const candidates: ShoppingListItem[] = [];
+      for (const r of recipes) {
+        for (const rawLine of r.ingredients) {
+          const trimmed = rawLine.trim();
+          if (
+            !trimmed ||
+            (trimmed.endsWith(':') &&
+              trimmed.length <= 64 &&
+              !/^\d/.test(trimmed))
+          ) {
+            continue;
+          }
+          const matchStatus = ingredientLineMatches(
+            rawLine,
+            onHandIngredients,
+            pantryEnabled,
+            enabledStaples,
+            ownedSpices,
+          );
+          if (matchStatus !== null) continue;
+
+          const converted = convertIngredientLine(rawLine, unitSystem);
+          const { qty, rest } = extractIngredientQuantity(converted);
+          const scaledQty = qty ? scaleQuantityText(qty, scale) : null;
+          const displayText = scaledQty ? `${scaledQty} ${rest}` : converted;
+
+          candidates.push({
+            id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+            text: displayText,
+            checked: false,
+            recipeTitle: r.title,
+            recipeId: r.id,
+          });
+        }
+      }
+
+      if (candidates.length === 0) {
+        setStatusNotice(
+          'You already have all ingredients on hand in your pantry & spice rack!',
+        );
+        return;
+      }
+
+      let addedCount = 0;
+      setShoppingList((prev) => {
+        const existingLower = new Set(
+          prev.filter((i) => !i.checked).map((i) => i.text.toLowerCase()),
+        );
+        const uniqueNew: ShoppingListItem[] = [];
+        for (const c of candidates) {
+          const key = c.text.toLowerCase();
+          if (!existingLower.has(key)) {
+            existingLower.add(key);
+            uniqueNew.push(c);
+          }
+        }
+        addedCount = uniqueNew.length;
+        return [...uniqueNew, ...prev];
+      });
+
+      window.setTimeout(() => {
+        if (addedCount > 0) {
+          setStatusNotice(
+            `Added ${addedCount} missing ingredient${addedCount === 1 ? '' : 's'} to your Shopping List.`,
+          );
+        } else {
+          setStatusNotice('Those ingredients are already on your Shopping List.');
+        }
+      }, 0);
+    },
+    [
+      onHandIngredients,
+      pantryEnabled,
+      enabledStaples,
+      ownedSpices,
+      unitSystem,
+    ],
+  );
+
+  const handleAddMissingFromRecipe = useCallback(
+    (recipe: PreparedRecipe, scale: number) => {
+      addMissingRecipesToShoppingList([recipe], scale);
+    },
+    [addMissingRecipesToShoppingList],
+  );
+
+  const handleToggleShoppingItem = useCallback((id: string) => {
+    setShoppingList((prev) =>
+      prev.map((item) =>
+        item.id === id ? { ...item, checked: !item.checked } : item,
+      ),
+    );
+  }, []);
+
+  const handleRemoveShoppingItem = useCallback((id: string) => {
+    setShoppingList((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const handleClearCheckedShopping = useCallback(() => {
+    setShoppingList((prev) => prev.filter((item) => !item.checked));
+  }, []);
+
+  const handleClearAllShopping = useCallback(() => {
+    setShoppingList([]);
+  }, []);
+
+  // Meal planner handlers
+  const handlePlanRecipe = useCallback((recipe: PreparedRecipe) => {
+    setPendingRecipeToPlan(recipe);
+    setMealPlannerOpen(true);
+  }, []);
+
+  const handleAssignMealSlot = useCallback(
+    (day: PlannerDay, slot: PlannerSlot, recipe: PreparedRecipe) => {
+      setMealPlan((prev) => ({
+        ...prev,
+        [day]: {
+          ...prev[day],
+          [slot]: { recipeId: recipe.id, title: recipe.title },
+        },
+      }));
+      setStatusNotice(`Scheduled "${recipe.title}" for ${day} ${slot}.`);
+    },
+    [],
+  );
+
+  const handleClearMealSlot = useCallback(
+    (day: PlannerDay, slot: PlannerSlot) => {
+      setMealPlan((prev) => {
+        const dayCopy = { ...prev[day] };
+        delete dayCopy[slot];
+        return { ...prev, [day]: dayCopy };
+      });
+    },
+    [],
+  );
+
+  const handleClearMealWeek = useCallback(() => {
+    setMealPlan(createEmptyMealPlan());
+    setStatusNotice('Weekly meal plan cleared.');
+  }, []);
+
+  const handleSendWeekToShoppingList = useCallback(() => {
+    const plannedRecipes: PreparedRecipe[] = [];
+    const seen = new Set<string>();
+    for (const day of PLANNER_DAYS) {
+      for (const slot of PLANNER_SLOTS) {
+        const entry = mealPlan[day]?.[slot];
+        if (entry && !seen.has(entry.recipeId)) {
+          const found = recipeById.get(entry.recipeId);
+          if (found) {
+            seen.add(entry.recipeId);
+            plannedRecipes.push(found);
+          }
+        }
+      }
+    }
+    if (plannedRecipes.length === 0) return;
+    addMissingRecipesToShoppingList(plannedRecipes, 1);
+    setMealPlannerOpen(false);
+    setShoppingListOpen(true);
+  }, [mealPlan, recipeById, addMissingRecipesToShoppingList]);
+
+  // Cooking tabs pin / close
+  const handleTogglePinRecipe = useCallback((recipeId: string) => {
+    setPinnedRecipeIds((prev) =>
+      prev.includes(recipeId)
+        ? prev.filter((id) => id !== recipeId)
+        : [recipeId, ...prev].slice(0, 6),
+    );
+  }, []);
+
+  const handleCloseRecentTab = useCallback(
+    (recipeId: string) => {
+      setRecentRecipeIds((prev) => prev.filter((id) => id !== recipeId));
+      setPinnedRecipeIds((prev) => prev.filter((id) => id !== recipeId));
+      if (selectedRecipeId === recipeId) {
+        const fallback = recentTabs.find((t) => t.id !== recipeId);
+        if (fallback) {
+          setSelectedRecipeId(fallback.id);
+        }
+      }
+    },
+    [selectedRecipeId, recentTabs],
+  );
+
   const handleSelectRecipe = useCallback((recipeId: string) => {
     setSelectedRecipeId(recipeId);
     setMobileTab('cook');
@@ -995,33 +1472,73 @@ export default function App() {
           )}
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           {isLoadingData && (
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1D4B34] whitespace-nowrap">
               <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-              <span className="hidden sm:inline">{loadingMessage}</span>
+              <span className="hidden xl:inline">{loadingMessage}</span>
             </span>
           )}
+
+          <PWAInstallButton />
+
+          <button
+            type="button"
+            onClick={() => {
+              setPendingRecipeToPlan(null);
+              setMealPlannerOpen(true);
+            }}
+            title="Weekly Meal Planner"
+            className="min-h-[36px] lg:min-h-[38px] px-2.5 lg:px-3 py-1.5 rounded-full bg-white hover:bg-[#F3F8F5] border border-[#C9DBD0] text-xs font-semibold text-[#1D4B34] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+          >
+            <CalendarDays className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span className="hidden xl:inline">Meal Plan</span>
+            {plannedMealCount > 0 && (
+              <span className="rounded-full bg-[#DCF3E5] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#1D4B34]">
+                {plannedMealCount}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShoppingListOpen(true)}
+            title="Shopping List"
+            className="min-h-[36px] lg:min-h-[38px] px-2.5 lg:px-3 py-1.5 rounded-full bg-white hover:bg-[#F3F8F5] border border-[#C9DBD0] text-xs font-semibold text-[#1D4B34] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+          >
+            <ShoppingBasket className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span className="hidden xl:inline">Groceries</span>
+            {uncheckedShoppingCount > 0 && (
+              <span className="rounded-full bg-[#1D4B34] px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
+                {uncheckedShoppingCount}
+              </span>
+            )}
+          </button>
+
           <button
             type="button"
             onClick={() => setAddRecipeOpen(true)}
-            className="min-h-[36px] lg:min-h-[38px] px-3.5 py-1.5 rounded-full bg-[#1D4B34] hover:bg-[#163A27] text-white text-xs lg:text-sm font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+            className="min-h-[36px] lg:min-h-[38px] px-3 lg:px-3.5 py-1.5 rounded-full bg-[#1D4B34] hover:bg-[#163A27] text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             <span className="hidden sm:inline">Add Recipe</span>
             <span className="sm:hidden">Add</span>
           </button>
+
           <button
             type="button"
             onClick={openFilePicker}
-            className="min-h-[36px] lg:min-h-[38px] px-3.5 py-1.5 rounded-full bg-white hover:bg-[#F3F8F5] border border-[#C9DBD0] text-xs lg:text-sm font-semibold text-[#1D4B34] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+            title="Load cookbook JSON file"
+            className="min-h-[36px] lg:min-h-[38px] px-2.5 lg:px-3 py-1.5 rounded-full bg-white hover:bg-[#F3F8F5] border border-[#C9DBD0] text-xs font-semibold text-[#1D4B34] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
           >
             <Upload className="w-3.5 h-3.5 text-[#1D4B34]" aria-hidden="true" />
-            <span className="hidden sm:inline">Load JSON</span>
-            <span className="sm:hidden">Load</span>
+            <span className="hidden xl:inline">Load JSON</span>
           </button>
         </div>
       </header>
+
+      {/* Quiet Offline Indicator Banner (only visible when browser is offline) */}
+      <OfflineBanner />
 
       {/* Tablet Kitchen-Counter Always-Visible Visual Pantry Ribbon (md only: 768px-1023px) */}
       <div className="hidden md:flex lg:hidden flex-col gap-2 px-4 py-2.5 bg-[#EDF5F0] border-b border-[#D7E4DC] shrink-0 print:hidden">
@@ -1310,6 +1827,8 @@ export default function App() {
             onUpdatePersonalNote={handleUpdatePersonalNote}
             textScale={textScale}
             onCycleTextScale={handleCycleTextScale}
+            unitSystem={unitSystem}
+            onUnitSystemChange={setUnitSystem}
             checkedIngredients={
               activeRecipe ? checkedIngredients[activeRecipe.id] ?? [] : []
             }
@@ -1318,11 +1837,21 @@ export default function App() {
             }
             onToggleIngredient={handleToggleIngredientCheck}
             onToggleStep={handleToggleStepCheck}
+            onSetStepChecked={handleSetStepChecked}
             onClearChecks={handleClearRecipeChecks}
             onHandIngredients={onHandIngredients}
             pantryEnabled={pantryEnabled}
             enabledStaples={enabledStaples}
             ownedSpices={ownedSpices}
+            timers={timers}
+            onStartTimer={handleStartTimer}
+            onAddMissingToShoppingList={handleAddMissingFromRecipe}
+            onAddIngredientToShoppingList={handleAddIngredientToShoppingList}
+            onPlanRecipe={handlePlanRecipe}
+            recentTabs={recentTabs}
+            onSelectRecipe={handleSelectRecipe}
+            onTogglePinRecipe={handleTogglePinRecipe}
+            onCloseRecentTab={handleCloseRecentTab}
             isUserRecipe={
               activeRecipe ? userRecipeIds.has(activeRecipe.id) : false
             }
@@ -1413,6 +1942,50 @@ export default function App() {
           </button>
         </div>
       </nav>
+
+      {/* Floating Multi-Timer Dock (persists across recipe switches) */}
+      <MultiTimerDock
+        timers={timers}
+        onStartTimer={handleStartTimer}
+        onToggleTimer={handleToggleTimer}
+        onResetTimer={handleResetTimer}
+        onAddMinute={handleAddMinuteToTimer}
+        onRemoveTimer={handleRemoveTimer}
+      />
+
+      {/* Shopping List Slide-Over */}
+      <ShoppingListModal
+        open={shoppingListOpen}
+        items={shoppingList}
+        onClose={() => setShoppingListOpen(false)}
+        onAddManualItem={handleAddManualShoppingItem}
+        onToggleItem={handleToggleShoppingItem}
+        onRemoveItem={handleRemoveShoppingItem}
+        onClearChecked={handleClearCheckedShopping}
+        onClearAll={handleClearAllShopping}
+        onSelectRecipe={handleSelectRecipe}
+      />
+
+      {/* Weekly Meal Planner Modal */}
+      <MealPlannerModal
+        open={mealPlannerOpen}
+        mealPlan={mealPlan}
+        allRecipes={cookbook.recipes}
+        selectedRecipe={activeRecipe}
+        pendingRecipeToPlan={pendingRecipeToPlan}
+        favoriteSet={favoritesSet}
+        wantToCookSet={wantToCookSet}
+        onClose={() => {
+          setMealPlannerOpen(false);
+          setPendingRecipeToPlan(null);
+        }}
+        onAssignSlot={handleAssignMealSlot}
+        onClearSlot={handleClearMealSlot}
+        onClearWeek={handleClearMealWeek}
+        onClearPendingRecipe={() => setPendingRecipeToPlan(null)}
+        onOpenRecipe={handleSelectRecipe}
+        onSendWeekToShoppingList={handleSendWeekToShoppingList}
+      />
 
       {/* Add Personal Recipe Modal */}
       <AddRecipeModal

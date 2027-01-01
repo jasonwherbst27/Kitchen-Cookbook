@@ -10,6 +10,40 @@ export type PersonalFilter = 'all' | 'favorites' | 'want_to_cook' | 'cooked';
 
 export type TextScale = 'normal' | 'large' | 'xlarge';
 
+export type UnitSystem = 'original' | 'us' | 'metric';
+
+export type PlannerDay = 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat' | 'Sun';
+
+export type PlannerSlot = 'Breakfast' | 'Lunch' | 'Dinner';
+
+export interface MealPlanEntry {
+  recipeId: string;
+  title: string;
+}
+
+export type MealPlanState = Record<
+  PlannerDay,
+  Partial<Record<PlannerSlot, MealPlanEntry>>
+>;
+
+export interface ShoppingListItem {
+  id: string;
+  text: string;
+  checked: boolean;
+  recipeTitle?: string;
+  recipeId?: string;
+}
+
+export interface KitchenTimer {
+  id: string;
+  label: string;
+  recipeTitle?: string;
+  totalSeconds: number;
+  remainingSeconds: number;
+  running: boolean;
+  finished: boolean;
+}
+
 export type MealTime =
   | 'Breakfast'
   | 'Brunch'

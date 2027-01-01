@@ -1,5 +1,20 @@
-import { DEFAULT_PANTRY_STAPLES, MEAL_TIMES, STORAGE_KEYS } from '../config';
-import { CookLogEntry, MealTime, RawRecipe, TextScale } from '../types';
+import {
+  DEFAULT_PANTRY_STAPLES,
+  MEAL_TIMES,
+  PLANNER_DAYS,
+  PLANNER_SLOTS,
+  STORAGE_KEYS,
+} from '../config';
+import {
+  CookLogEntry,
+  MealPlanEntry,
+  MealPlanState,
+  MealTime,
+  RawRecipe,
+  ShoppingListItem,
+  TextScale,
+  UnitSystem,
+} from '../types';
 
 function readJson<T>(key: string, fallback: T): T {
   try {
@@ -225,6 +240,106 @@ export function saveUserRecipes(recipes: RawRecipe[]): void {
   writeJson(STORAGE_KEYS.userRecipes, recipes);
 }
 
+export function loadUnitSystem(): UnitSystem {
+  const parsed = readJson<unknown>(STORAGE_KEYS.unitSystem, 'original');
+  if (parsed === 'original' || parsed === 'us' || parsed === 'metric') {
+    return parsed;
+  }
+  return 'original';
+}
+
+export function saveUnitSystem(unit: UnitSystem): void {
+  writeJson(STORAGE_KEYS.unitSystem, unit);
+}
+
+export function createEmptyMealPlan(): MealPlanState {
+  return {
+    Mon: {},
+    Tue: {},
+    Wed: {},
+    Thu: {},
+    Fri: {},
+    Sat: {},
+    Sun: {},
+  };
+}
+
+function sanitizeShoppingList(raw: unknown): ShoppingListItem[] {
+  if (!Array.isArray(raw)) return [];
+  const items: ShoppingListItem[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const s = item as Partial<ShoppingListItem>;
+    if (typeof s.id === 'string' && typeof s.text === 'string' && s.text.trim()) {
+      items.push({
+        id: s.id,
+        text: s.text.trim(),
+        checked: Boolean(s.checked),
+        recipeTitle: typeof s.recipeTitle === 'string' ? s.recipeTitle : undefined,
+        recipeId: typeof s.recipeId === 'string' ? s.recipeId : undefined,
+      });
+    }
+  }
+  return items;
+}
+
+export function loadShoppingList(): ShoppingListItem[] {
+  return sanitizeShoppingList(readJson<unknown>(STORAGE_KEYS.shoppingList, []));
+}
+
+export function saveShoppingList(items: ShoppingListItem[]): void {
+  writeJson(STORAGE_KEYS.shoppingList, items);
+}
+
+function sanitizeMealPlan(raw: unknown): MealPlanState {
+  const clean = createEmptyMealPlan();
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return clean;
+  const obj = raw as Record<string, unknown>;
+  for (const day of PLANNER_DAYS) {
+    const dayObj = obj[day];
+    if (!dayObj || typeof dayObj !== 'object' || Array.isArray(dayObj)) continue;
+    for (const slot of PLANNER_SLOTS) {
+      const entry = (dayObj as Record<string, unknown>)[slot];
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+      const e = entry as Partial<MealPlanEntry>;
+      if (typeof e.recipeId === 'string' && typeof e.title === 'string' && e.title.trim()) {
+        clean[day][slot] = { recipeId: e.recipeId, title: e.title.trim() };
+      }
+    }
+  }
+  return clean;
+}
+
+export function loadMealPlan(): MealPlanState {
+  return sanitizeMealPlan(readJson<unknown>(STORAGE_KEYS.mealPlan, null));
+}
+
+export function saveMealPlan(plan: MealPlanState): void {
+  writeJson(STORAGE_KEYS.mealPlan, plan);
+}
+
+export function loadRecentRecipes(): string[] {
+  const parsed = readJson<unknown>(STORAGE_KEYS.recentRecipes, []);
+  return Array.isArray(parsed)
+    ? parsed.filter((item): item is string => typeof item === 'string').slice(0, 8)
+    : [];
+}
+
+export function saveRecentRecipes(ids: string[]): void {
+  writeJson(STORAGE_KEYS.recentRecipes, ids.slice(0, 8));
+}
+
+export function loadPinnedRecipes(): string[] {
+  const parsed = readJson<unknown>(STORAGE_KEYS.pinnedRecipes, []);
+  return Array.isArray(parsed)
+    ? parsed.filter((item): item is string => typeof item === 'string').slice(0, 6)
+    : [];
+}
+
+export function savePinnedRecipes(ids: string[]): void {
+  writeJson(STORAGE_KEYS.pinnedRecipes, ids.slice(0, 6));
+}
+
 export interface PersonalKitchenBackup {
   version: 1;
   exported_at: string;
@@ -235,6 +350,8 @@ export interface PersonalKitchenBackup {
   enabledStaples: string[];
   ownedSpices: string[];
   userRecipes: RawRecipe[];
+  shoppingList: ShoppingListItem[];
+  mealPlan: MealPlanState;
 }
 
 export function parsePersonalBackup(raw: unknown): PersonalKitchenBackup {
@@ -309,5 +426,7 @@ export function parsePersonalBackup(raw: unknown): PersonalKitchenBackup {
     enabledStaples,
     ownedSpices,
     userRecipes,
+    shoppingList: sanitizeShoppingList(obj.shoppingList),
+    mealPlan: sanitizeMealPlan(obj.mealPlan),
   };
 }

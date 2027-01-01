@@ -311,6 +311,22 @@ export const MEAL_TIMES: readonly MealTime[] = [
   'Holiday / Gathering',
 ] as const;
 
+export const PLANNER_DAYS: readonly ('Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat' | 'Sun')[] = [
+  'Mon',
+  'Tue',
+  'Wed',
+  'Thu',
+  'Fri',
+  'Sat',
+  'Sun',
+] as const;
+
+export const PLANNER_SLOTS: readonly ('Breakfast' | 'Lunch' | 'Dinner')[] = [
+  'Breakfast',
+  'Lunch',
+  'Dinner',
+] as const;
+
 export const STORAGE_KEYS = {
   favorites: 'kitchen_cookbook_favorites_v1',
   wantToCook: 'kitchen_cookbook_want_to_cook_v1',
@@ -318,6 +334,11 @@ export const STORAGE_KEYS = {
   recipeNotes: 'kitchen_cookbook_recipe_notes_v1',
   userRecipes: 'kitchen_cookbook_user_recipes_v1',
   textScale: 'kitchen_cookbook_text_scale_v1',
+  unitSystem: 'kitchen_cookbook_unit_system_v1',
+  shoppingList: 'kitchen_cookbook_shopping_list_v1',
+  mealPlan: 'kitchen_cookbook_meal_plan_v1',
+  recentRecipes: 'kitchen_cookbook_recent_recipes_v1',
+  pinnedRecipes: 'kitchen_cookbook_pinned_recipes_v1',
   checkedIngredients: 'kitchen_cookbook_checked_ingredients_v1',
   checkedSteps: 'kitchen_cookbook_checked_steps_v1',
   pantryEnabled: 'kitchen_cookbook_pantry_enabled_v1',

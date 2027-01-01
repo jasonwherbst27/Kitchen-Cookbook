@@ -3,6 +3,7 @@ import {
   Bookmark,
   BookOpen,
   Calendar,
+  CalendarDays,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -10,11 +11,12 @@ import {
   Clock,
   Flame,
   Heart,
-  Pause,
-  Play,
+  Maximize2,
+  Pin,
   Plus,
   Printer,
   RotateCcw,
+  ShoppingBasket,
   StickyNote,
   Sun,
   Timer,
@@ -26,10 +28,12 @@ import {
 import { MEAL_TIMES } from '../config';
 import {
   CookLogEntry,
+  KitchenTimer,
   MatchInfo,
   MealTime,
   PreparedRecipe,
   TextScale,
+  UnitSystem,
 } from '../types';
 import { ingredientLineMatches, parseRecipeNotes } from '../utils/cookbookEngine';
 import {
@@ -46,7 +50,15 @@ import {
   getLocalTodayIso,
   getSuggestedMealForNow,
 } from '../utils/storage';
+import { convertIngredientLine, convertTempText } from '../utils/unitConverter';
+import { FocusCookModal } from './FocusCookModal';
 import { ThermometerSafeIcon } from './KitchenIcons';
+
+export interface CookingTabItem {
+  id: string;
+  title: string;
+  pinned: boolean;
+}
 
 interface CookViewProps {
   recipe: PreparedRecipe | null;
@@ -62,65 +74,30 @@ interface CookViewProps {
   onUpdatePersonalNote: (recipeId: string, note: string) => void;
   textScale: TextScale;
   onCycleTextScale: () => void;
+  unitSystem: UnitSystem;
+  onUnitSystemChange: (unit: UnitSystem) => void;
   checkedIngredients: number[];
   checkedSteps: number[];
   onToggleIngredient: (recipeId: string, index: number) => void;
   onToggleStep: (recipeId: string, index: number) => void;
+  onSetStepChecked: (recipeId: string, index: number, checked: boolean) => void;
   onClearChecks: (recipeId: string) => void;
   onHandIngredients: string[];
   pantryEnabled: boolean;
   enabledStaples: string[];
   ownedSpices: string[];
+  timers: KitchenTimer[];
+  onStartTimer: (label: string, seconds: number, recipeTitle?: string) => void;
+  onAddMissingToShoppingList: (recipe: PreparedRecipe, scale: number) => void;
+  onAddIngredientToShoppingList: (text: string, recipe: PreparedRecipe) => void;
+  onPlanRecipe: (recipe: PreparedRecipe) => void;
+  recentTabs: CookingTabItem[];
+  onSelectRecipe: (recipeId: string) => void;
+  onTogglePinRecipe: (recipeId: string) => void;
+  onCloseRecentTab: (recipeId: string) => void;
   isUserRecipe?: boolean;
   onDeleteUserRecipe?: (recipeId: string) => void;
   cookContainerRef?: React.RefObject<HTMLDivElement | null>;
-}
-
-interface ActiveTimer {
-  label: string;
-  stepNumber: number;
-  remainingSec: number;
-  running: boolean;
-  finished: boolean;
-}
-
-function formatTimerClock(totalSec: number): string {
-  const s = Math.max(0, Math.floor(totalSec));
-  const hrs = Math.floor(s / 3600);
-  const mins = Math.floor((s % 3600) / 60);
-  const secs = s % 60;
-  if (hrs > 0) {
-    return `${hrs}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-  }
-  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-}
-
-function playGentleChime(): void {
-  try {
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext?: typeof AudioContext })
-        .webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const notes = [523.25, 659.25, 783.99]; // C5 -> E5 -> G5
-    notes.forEach((freq, idx) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.value = freq;
-      const start = ctx.currentTime + idx * 0.18;
-      gain.gain.setValueAtTime(0.001, start);
-      gain.gain.exponentialRampToValueAtTime(0.16, start + 0.03);
-      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.45);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(start);
-      osc.stop(start + 0.48);
-    });
-  } catch {
-    // Audio playback blocked or unavailable; silent visual alert remains
-  }
 }
 
 const SCALE_OPTIONS = [
@@ -129,6 +106,12 @@ const SCALE_OPTIONS = [
   { value: 2, label: '2×' },
   { value: 3, label: '3×' },
 ] as const;
+
+const UNIT_OPTIONS: ReadonlyArray<{ value: UnitSystem; label: string }> = [
+  { value: 'original', label: 'Orig' },
+  { value: 'us', label: 'US' },
+  { value: 'metric', label: 'Metric' },
+];
 
 export const CookView: React.FC<CookViewProps> = ({
   recipe,
@@ -144,15 +127,27 @@ export const CookView: React.FC<CookViewProps> = ({
   onUpdatePersonalNote,
   textScale,
   onCycleTextScale,
+  unitSystem,
+  onUnitSystemChange,
   checkedIngredients,
   checkedSteps,
   onToggleIngredient,
   onToggleStep,
+  onSetStepChecked,
   onClearChecks,
   onHandIngredients,
   pantryEnabled,
   enabledStaples,
   ownedSpices,
+  timers,
+  onStartTimer,
+  onAddMissingToShoppingList,
+  onAddIngredientToShoppingList,
+  onPlanRecipe,
+  recentTabs,
+  onSelectRecipe,
+  onTogglePinRecipe,
+  onCloseRecentTab,
   isUserRecipe = false,
   onDeleteUserRecipe,
   cookContainerRef,
@@ -164,35 +159,20 @@ export const CookView: React.FC<CookViewProps> = ({
     getSuggestedMealForNow(),
   );
   const [servingScale, setServingScale] = useState<number>(1);
+  const [focusModeOpen, setFocusModeOpen] = useState(false);
   const [wakeLockActive, setWakeLockActive] = useState(false);
   const wakeLockRef = useRef<{ release: () => Promise<void> } | null>(null);
-  const [activeTimer, setActiveTimer] = useState<ActiveTimer | null>(null);
 
   const wakeLockSupported =
     typeof navigator !== 'undefined' && 'wakeLock' in navigator;
 
-  // Collapse personal notes, reset scale, and close logger when switching recipes
+  // Collapse personal notes, reset scale, and close logger/focus mode when switching recipes
   useEffect(() => {
     setNotesOpen(false);
     setCookLoggerOpen(false);
+    setFocusModeOpen(false);
     setServingScale(1);
   }, [recipe?.id]);
-
-  // Countdown tick for active hands-free kitchen timer
-  useEffect(() => {
-    if (!activeTimer || !activeTimer.running || activeTimer.finished) return;
-    const id = window.setInterval(() => {
-      setActiveTimer((prev) => {
-        if (!prev || !prev.running) return prev;
-        if (prev.remainingSec <= 1) {
-          playGentleChime();
-          return { ...prev, remainingSec: 0, running: false, finished: true };
-        }
-        return { ...prev, remainingSec: prev.remainingSec - 1 };
-      });
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [activeTimer?.running, activeTimer?.finished]);
 
   // Clean up wake lock on unmount
   useEffect(() => {
@@ -304,13 +284,7 @@ export const CookView: React.FC<CookViewProps> = ({
   };
 
   const startTimer = (label: string, seconds: number, stepNumber: number) => {
-    setActiveTimer({
-      label,
-      stepNumber,
-      remainingSec: seconds,
-      running: true,
-      finished: false,
-    });
+    onStartTimer(`Step ${stepNumber} · ${label}`, seconds, recipe.title);
   };
 
   // Build clean divider info items strictly from real non-null fields + cooking technique
@@ -358,7 +332,7 @@ export const CookView: React.FC<CookViewProps> = ({
     const isSousVide = recipe.cooking_technique === 'Sous Vide';
     infoItems.push({
       label: isSousVide ? 'Water Bath' : 'Temp / Setting',
-      value: recipe.cook_temp_setting,
+      value: convertTempText(recipe.cook_temp_setting, unitSystem),
       icon: isSousVide ? (
         <ThermometerSafeIcon
           className="w-5 h-5 text-[#1D4B34] shrink-0"
@@ -387,6 +361,81 @@ export const CookView: React.FC<CookViewProps> = ({
 
   return (
     <div className="relative h-full flex flex-col bg-white text-[#152B1F]">
+      {/* Recently Viewed & Pinned Active Cooking Tabs */}
+      {recentTabs.length > 0 && (
+        <div className="flex items-center gap-1.5 overflow-x-auto cookbook-scroll border-b border-[#E3ECE6] bg-[#F5F8F5] px-4 py-2 shrink-0 print:hidden">
+          <span className="text-[11px] font-semibold text-[#5B7466] whitespace-nowrap mr-1">
+            Cooking tabs:
+          </span>
+          {recentTabs.map((tab) => {
+            const isCurrent = tab.id === recipe.id;
+            return (
+              <div
+                key={tab.id}
+                className={`inline-flex h-8 shrink-0 items-center rounded-full border pl-2.5 pr-1 text-xs transition-colors ${
+                  isCurrent
+                    ? 'border-[#1D4B34] bg-[#1D4B34] text-white'
+                    : tab.pinned
+                      ? 'border-[#A7C8B5] bg-[#DCF3E5]/70 text-[#143B28]'
+                      : 'border-[#D8E2DB] bg-white text-[#284435] hover:border-[#9EB9AA]'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => onSelectRecipe(tab.id)}
+                  className="max-w-[150px] truncate font-semibold cursor-pointer pr-1"
+                  title={tab.title}
+                >
+                  {tab.title}
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onTogglePinRecipe(tab.id);
+                  }}
+                  aria-label={
+                    tab.pinned ? `Unpin ${tab.title}` : `Pin ${tab.title} while cooking`
+                  }
+                  title={tab.pinned ? 'Pinned (click to unpin)' : 'Pin tab while cooking'}
+                  className={`flex h-6 w-6 items-center justify-center rounded-full transition-colors cursor-pointer ${
+                    isCurrent
+                      ? tab.pinned
+                        ? 'text-[#F5D380]'
+                        : 'text-white/65 hover:text-white'
+                      : tab.pinned
+                        ? 'text-[#1D4B34]'
+                        : 'text-[#7C9386] hover:text-[#1D4B34]'
+                  }`}
+                >
+                  <Pin
+                    className={`h-3 w-3 ${tab.pinned ? 'fill-current' : ''}`}
+                    aria-hidden="true"
+                  />
+                </button>
+                {recentTabs.length > 1 && !tab.pinned && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onCloseRecentTab(tab.id);
+                    }}
+                    aria-label={`Close ${tab.title} tab`}
+                    className={`flex h-6 w-6 items-center justify-center rounded-full transition-colors cursor-pointer ${
+                      isCurrent
+                        ? 'text-white/70 hover:bg-white/15 hover:text-white'
+                        : 'text-[#7C9386] hover:bg-[#EDF4EF] hover:text-[#152B1F]'
+                    }`}
+                  >
+                    <X className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
       <div
         ref={cookContainerRef}
         className="flex-1 overflow-y-auto cookbook-scroll bg-white"
@@ -492,6 +541,16 @@ export const CookView: React.FC<CookViewProps> = ({
                       ? `Cooked ${cookLogs.length}×`
                       : 'Cooked'
                     : 'Mark Cooked'}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => onPlanRecipe(recipe)}
+                  title="Add this recipe to your Weekly Meal Planner"
+                  className="min-h-[40px] px-3.5 rounded-full border border-[#CBDAD0] bg-white hover:bg-[#ECF4EF] text-xs font-semibold text-[#1D4B34] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
+                >
+                  <CalendarDays className="w-3.5 h-3.5" aria-hidden="true" />
+                  Plan
                 </button>
               </div>
             </div>
@@ -622,8 +681,20 @@ export const CookView: React.FC<CookViewProps> = ({
                   )}
                 </p>
 
-                {/* Quiet Kitchen Comforts Strip: Wake Lock, Text Size, Print, Clear Checks */}
-                <div className="flex items-center gap-1.5 print:hidden">
+                {/* Quiet Kitchen Comforts Strip: Step-by-Step Mode, Wake Lock, Text Size, Print, Clear Checks */}
+                <div className="flex flex-wrap items-center gap-1.5 print:hidden">
+                  {recipe.directions.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setFocusModeOpen(true)}
+                      title="Open full-screen step-by-step cook mode"
+                      className="min-h-[34px] px-3 rounded-full bg-[#1D4B34] hover:bg-[#163A27] text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
+                    >
+                      <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Step-by-Step</span>
+                    </button>
+                  )}
+
                   {wakeLockSupported && (
                     <button
                       type="button"
@@ -922,29 +993,66 @@ export const CookView: React.FC<CookViewProps> = ({
               </div>
 
               {recipe.ingredients.length > 0 && (
-                <div
-                  role="group"
-                  aria-label="Scale ingredient quantities"
-                  className="inline-flex items-center gap-0.5 p-0.5 rounded-full bg-[#EDF4EF] border border-[#D4E2D9] print:hidden"
-                >
-                  {SCALE_OPTIONS.map((opt) => {
-                    const active = servingScale === opt.value;
-                    return (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        onClick={() => setServingScale(opt.value)}
-                        aria-pressed={active}
-                        className={`min-w-[34px] h-7 px-2 rounded-full text-xs font-bold tabular-nums transition-colors cursor-pointer ${
-                          active
-                            ? 'bg-[#1D4B34] text-white'
-                            : 'text-[#426050] hover:text-[#152B1F]'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
+                <div className="flex flex-wrap items-center gap-1.5 print:hidden">
+                  <button
+                    type="button"
+                    onClick={() => onAddMissingToShoppingList(recipe, servingScale)}
+                    title="Add ingredients not in your pantry, spice rack, or on-hand list to your Shopping List"
+                    className="h-8 px-3 rounded-full border border-[#B8D5C4] bg-[#EDF8F1] hover:bg-[#DCF3E5] text-xs font-semibold text-[#1D4B34] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
+                  >
+                    <ShoppingBasket className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Add Missing to List</span>
+                  </button>
+
+                  <div
+                    role="group"
+                    aria-label="Convert recipe units"
+                    className="inline-flex items-center gap-0.5 p-0.5 rounded-full bg-[#EDF4EF] border border-[#D4E2D9]"
+                  >
+                    {UNIT_OPTIONS.map((opt) => {
+                      const active = unitSystem === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => onUnitSystemChange(opt.value)}
+                          aria-pressed={active}
+                          className={`h-7 px-2.5 rounded-full text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                            active
+                              ? 'bg-[#1D4B34] text-white'
+                              : 'text-[#426050] hover:text-[#152B1F]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div
+                    role="group"
+                    aria-label="Scale ingredient quantities"
+                    className="inline-flex items-center gap-0.5 p-0.5 rounded-full bg-[#EDF4EF] border border-[#D4E2D9]"
+                  >
+                    {SCALE_OPTIONS.map((opt) => {
+                      const active = servingScale === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => setServingScale(opt.value)}
+                          aria-pressed={active}
+                          className={`min-w-[32px] h-7 px-2 rounded-full text-xs font-bold tabular-nums transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-[#1D4B34] text-white'
+                              : 'text-[#426050] hover:text-[#152B1F]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
             </div>
@@ -975,10 +1083,14 @@ export const CookView: React.FC<CookViewProps> = ({
                   const isChecked = checkedIngSet.has(index);
                   const visual = resolveIngredientVisual(line);
                   const Icon = visual.Icon;
-                  const { qty, rest } = extractIngredientQuantity(line);
+                  const convertedLine = convertIngredientLine(line, unitSystem);
+                  const { qty, rest } = extractIngredientQuantity(convertedLine);
                   const displayQty = qty
                     ? scaleQuantityText(qty, servingScale)
                     : null;
+                  const fullDisplayLine = displayQty
+                    ? `${displayQty} ${rest}`
+                    : convertedLine;
                   const lineMatch = ingredientLineMatches(
                     line,
                     onHandIngredients,
@@ -989,9 +1101,16 @@ export const CookView: React.FC<CookViewProps> = ({
 
                   return (
                     <li key={index}>
-                      <button
-                        type="button"
+                      <div
+                        role="button"
+                        tabIndex={0}
                         onClick={() => onToggleIngredient(recipe.id, index)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            onToggleIngredient(recipe.id, index);
+                          }
+                        }}
                         aria-pressed={isChecked}
                         className={`w-full min-h-[64px] p-3 rounded-2xl border text-left flex items-center gap-3 transition-all cursor-pointer ${
                           isChecked
@@ -1016,7 +1135,7 @@ export const CookView: React.FC<CookViewProps> = ({
                                 className={`font-bold tabular-nums mr-1.5 ${
                                   isChecked
                                     ? 'line-through text-[#5F7D6C]'
-                                    : servingScale !== 1
+                                    : servingScale !== 1 || unitSystem !== 'original'
                                       ? 'text-[#1D4B34]'
                                       : 'text-[#14291E]'
                                 }`}
@@ -1041,7 +1160,7 @@ export const CookView: React.FC<CookViewProps> = ({
                                   : 'text-[#1F372A]'
                               }`}
                             >
-                              {line}
+                              {convertedLine}
                             </div>
                           )}
 
@@ -1062,21 +1181,36 @@ export const CookView: React.FC<CookViewProps> = ({
                           )}
                         </div>
 
-                        <span
-                          aria-hidden="true"
-                          className={`w-6 h-6 rounded-full border flex items-center justify-center shrink-0 transition-colors print:hidden ${
-                            isChecked
-                              ? 'bg-[#1D4B34] border-[#1D4B34] text-white'
-                              : 'bg-white border-[#C6D7CC] text-[#1D4B34]'
-                          }`}
-                        >
-                          {isChecked ? (
-                            <Check className="w-3.5 h-3.5 stroke-[2.8]" />
-                          ) : (
-                            <Plus className="w-3.5 h-3.5 stroke-[2.4]" />
-                          )}
-                        </span>
-                      </button>
+                        <div className="flex items-center gap-1.5 shrink-0 print:hidden">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onAddIngredientToShoppingList(fullDisplayLine, recipe);
+                            }}
+                            aria-label={`Add ${fullDisplayLine} to shopping list`}
+                            title="Add to Shopping List"
+                            className="w-7 h-7 rounded-full border border-[#D4E2D9] bg-white hover:bg-[#DCF3E5] hover:border-[#1D4B34] text-[#4C6355] hover:text-[#1D4B34] flex items-center justify-center transition-colors cursor-pointer"
+                          >
+                            <ShoppingBasket className="w-3.5 h-3.5" aria-hidden="true" />
+                          </button>
+
+                          <span
+                            aria-hidden="true"
+                            className={`w-6 h-6 rounded-full border flex items-center justify-center transition-colors ${
+                              isChecked
+                                ? 'bg-[#1D4B34] border-[#1D4B34] text-white'
+                                : 'bg-white border-[#C6D7CC] text-[#1D4B34]'
+                            }`}
+                          >
+                            {isChecked ? (
+                              <Check className="w-3.5 h-3.5 stroke-[2.8]" />
+                            ) : (
+                              <Plus className="w-3.5 h-3.5 stroke-[2.4]" />
+                            )}
+                          </span>
+                        </div>
+                      </div>
                     </li>
                   );
                 })}
@@ -1164,7 +1298,7 @@ export const CookView: React.FC<CookViewProps> = ({
                               : 'text-[#172B20]'
                           }`}
                         >
-                          {step}
+                          {convertTempText(step, unitSystem)}
                         </span>
 
                         {stepTimers.length > 0 && !isChecked && (
@@ -1246,91 +1380,24 @@ export const CookView: React.FC<CookViewProps> = ({
         </div>
       </div>
 
-      {/* Floating Hands-Free Kitchen Timer Bar (only visible when a timer is active) */}
-      {activeTimer && (
-        <div
-          role="status"
-          aria-live="polite"
-          className={`px-4 py-2.5 border-t flex flex-wrap items-center justify-between gap-2 shrink-0 print:hidden ${
-            activeTimer.finished
-              ? 'bg-[#FEF3D6] border-[#DF9D2D] text-[#6B3E04]'
-              : 'bg-[#1D4B34] border-[#153927] text-white'
-          }`}
-        >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <Timer
-              className={`w-4.5 h-4.5 shrink-0 ${
-                activeTimer.finished ? 'animate-bounce text-[#B37516]' : 'text-[#F5D380]'
-              }`}
-              aria-hidden="true"
-            />
-            <span className="font-mono text-base font-bold tabular-nums">
-              {activeTimer.finished
-                ? 'Time is up!'
-                : formatTimerClock(activeTimer.remainingSec)}
-            </span>
-            <span
-              className={`text-xs truncate ${
-                activeTimer.finished ? 'text-[#7A4A07]' : 'text-[#CFE4D8]'
-              }`}
-            >
-              Step {activeTimer.stepNumber} ({activeTimer.label})
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1.5 shrink-0">
-            {!activeTimer.finished && (
-              <>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setActiveTimer((prev) =>
-                      prev
-                        ? { ...prev, remainingSec: prev.remainingSec + 60 }
-                        : null,
-                    )
-                  }
-                  className="min-h-[32px] px-2.5 rounded-full bg-white/15 hover:bg-white/25 text-xs font-semibold text-white cursor-pointer tabular-nums"
-                >
-                  +1m
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setActiveTimer((prev) =>
-                      prev ? { ...prev, running: !prev.running } : null,
-                    )
-                  }
-                  aria-label={activeTimer.running ? 'Pause timer' : 'Resume timer'}
-                  className="min-h-[32px] px-3 rounded-full bg-white text-[#1D4B34] text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
-                >
-                  {activeTimer.running ? (
-                    <>
-                      <Pause className="w-3.5 h-3.5" /> Pause
-                    </>
-                  ) : (
-                    <>
-                      <Play className="w-3.5 h-3.5" /> Resume
-                    </>
-                  )}
-                </button>
-              </>
-            )}
-            <button
-              type="button"
-              onClick={() => setActiveTimer(null)}
-              aria-label="Dismiss timer"
-              className={`min-w-[32px] min-h-[32px] rounded-full flex items-center justify-center cursor-pointer ${
-                activeTimer.finished
-                  ? 'bg-[#B37516] text-white hover:bg-[#935F0E]'
-                  : 'text-[#CFE4D8] hover:bg-white/15 hover:text-white'
-              }`}
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      )}
+      {/* Full-Screen Counter-Friendly Step-by-Step Cook Mode */}
+      <FocusCookModal
+        open={focusModeOpen}
+        recipe={recipe}
+        steps={recipe.directions}
+        servingScale={servingScale}
+        unitSystem={unitSystem}
+        checkedIngredients={checkedIngSet}
+        checkedSteps={checkedStepSet}
+        timers={timers}
+        wakeLockSupported={wakeLockSupported}
+        wakeLockActive={wakeLockActive}
+        onToggleWakeLock={toggleWakeLock}
+        onToggleIngredient={(idx) => onToggleIngredient(recipe.id, idx)}
+        onMarkStepChecked={(idx, done) => onSetStepChecked(recipe.id, idx, done)}
+        onStartTimer={onStartTimer}
+        onClose={() => setFocusModeOpen(false)}
+      />
     </div>
   );
 };
