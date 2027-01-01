@@ -1,6 +1,6 @@
 # Kitchen Cookbook
 
-A fast, offline-friendly personal cookbook web app for searching, browsing, and ingredient-matching across **10,830 modern and vintage recipes**—designed for phones, tablets, and desktops on the kitchen counter.
+A fast, offline-friendly personal cookbook web app for searching, browsing, and ingredient-matching across **10,831 modern and vintage recipes**—designed for phones, tablets, and desktops on the kitchen counter.
 
 Built as a 100% client-side static app with zero accounts, zero servers, and all personal data stored privately on your device (`localStorage`) with one-click JSON backup and restore.
 
@@ -15,7 +15,7 @@ Built as a 100% client-side static app with zero accounts, zero servers, and all
 - **Pantry Staples**: Toggle common staples (salt, pepper, oil, butter, flour, sugar, garlic, onion, etc.) assumed to be on hand, customizable item by item.
 
 ### Smart Browsing & Filtering
-- **Collection Era**: Switch between **All (10,830)**, **Modern (4,513)**, and **Vintage (6,317)**.
+- **Collection Era**: Switch between **All (10,831)**, **Modern (4,514)**, and **Vintage (6,317)**.
 - **Cooking Technique (16 techniques)**: Filter by **Sous Vide**, Baking, Roasting, Slow Cooking, Simmering & Stewing, Boiling & Poaching, Sautéing & Pan-Frying, Stir-Frying, Deep-Frying, Grilling & Broiling, Steaming, Pressure Cooking, Microwaving, No-Cook & Chilling, Pickling & Preserving, or Candy & Confectionery.
 - **Category & Book / Source**: Narrow down by dish category or any of the 23 source cookbooks.
 - **Surprise Me**: Pick a random recipe from your current filtered results.
@@ -38,15 +38,15 @@ Built as a 100% client-side static app with zero accounts, zero servers, and all
 
 ## Built-In Recipe Collection
 
-The bundled `public/recipes.json` contains **10,830 recipes** across **23 sources**:
+The bundled `public/recipes.json` contains **10,831 recipes** across **23 sources**:
 
 | Collection | Sources | Recipes |
 | :--- | :---: | :---: |
 | **Wikibooks Cookbook** (Modern, CC BY-SA 4.0) | 1 | 3,794 |
-| **Modern Kitchen Collections** (Crockpot, Milk Street, Jamie Oliver, Poultry) | 5 | 693 |
+| **Modern Kitchen Collections** (Crockpot, Milk Street, Jamie Oliver, Poultry) | 5 | 694 |
 | **Sous Vide Kitchen Essentials** (Steaks, poultry, pork, seafood, eggs, sides, Crème Brûlée & desserts) | 1 | 26 |
 | **Vintage Cookbooks** (16 classic 1880–1921 books via Project Gutenberg) | 16 | 6,317 |
-| **Total** | **23** | **10,830** |
+| **Total** | **23** | **10,831** |
 
 ---
 
@@ -102,7 +102,7 @@ This project includes a ready-to-use GitHub Actions workflow (`.github/workflows
 
 ```text
 ├── public/
-│   └── recipes.json              # Bundled 10,830-recipe cookbook dataset
+│   └── recipes.json              # Bundled 10,831-recipe cookbook dataset
 ├── src/
 │   ├── App.tsx                   # Main responsive 1/2/3-pane workspace & local state
 │   ├── config.ts                 # Pantry staples, 129-item spice/chile rack, meal times, techniques

@@ -956,6 +956,22 @@ export const CookView: React.FC<CookViewProps> = ({
             ) : (
               <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {recipe.ingredients.map((line, index) => {
+                  const trimmedLine = line.trim();
+                  const isSectionHeader =
+                    trimmedLine.endsWith(':') &&
+                    trimmedLine.length <= 64 &&
+                    !/^\d/.test(trimmedLine);
+                  if (isSectionHeader) {
+                    return (
+                      <li
+                        key={index}
+                        className="sm:col-span-2 pt-2 first:pt-0 pb-1 text-xs font-bold text-[#1D4B34] border-b border-[#E3ECE6]"
+                      >
+                        {trimmedLine.slice(0, -1)}
+                      </li>
+                    );
+                  }
+
                   const isChecked = checkedIngSet.has(index);
                   const visual = resolveIngredientVisual(line);
                   const Icon = visual.Icon;
